@@ -199,6 +199,23 @@ class OpponentExitTest(unittest.TestCase):
         self.assertEqual(p.calls[-1],('stop',))
         self.assertLessEqual(math.dist((p.pose.x,p.pose.y),mark),.15)
 
+    def test_marker_can_use_goal_offset_detour_by_endline(self):
+        context=replace(self.context,ball=BallState(-6,4.45),game=replace(
+            self.context.game,set_play=SetPlay.THROW_IN),
+            opponents={2:RobotState(2,Pose2D(-6.45,-.5,0))})
+        mark,receiver=opponent_exit.throw_in_mark(context,context.ball)
+        start=(-6.2,-4.1)
+        self.assertAlmostEqual(mark[0],-6.7)
+        self.assertLess(opponent_exit.segment_gap(start,mark,receiver),.55)
+        p=Receiver(2,(*start,0))
+        opponent_exit.clear(context,[p])
+        self.assertEqual(p.action,'opp_set:mark_far')
+        self.assertEqual(p.calls[-1][0],'velocity')
+        waypoint=opponent_exit.mark_waypoint(context,start,mark,receiver,context.ball)
+        self.assertNotEqual(waypoint,mark)
+        self.assertGreaterEqual(opponent_exit.segment_gap(start,waypoint,receiver),.55)
+        self.assertGreaterEqual(opponent_exit.segment_gap(waypoint,mark,receiver),.55)
+
 
 if __name__=='__main__':
     unittest.main()

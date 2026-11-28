@@ -73,20 +73,24 @@ def mark_waypoint(context, start, goal, receiver, ball):
         return None
     dx, dy = goal[0] - receiver[0], goal[1] - receiver[1]
     scale = THROW_IN_MARK_DETOUR_M / math.hypot(dx, dy)
-    options = [
-        clamp_inside_field(context, receiver[0] - side * dy * scale,
-                           receiver[1] + side * dx * scale, margin=OPP_SET_PLAY_FIELD_MARGIN_M)
-        for side in (1., -1.)
-    ]
-    legal = (
-        point for point in options
-        if segment_gap(start, point, ball_xy) >= EXIT_CLEARANCE
-        and segment_gap(point, goal, ball_xy) >= EXIT_CLEARANCE
-        and segment_gap(start, point, receiver) >= min(
-            THROW_IN_RECEIVER_CLEARANCE_M, math.dist(start, receiver))
-        and segment_gap(point, goal, receiver) >= THROW_IN_RECEIVER_CLEARANCE_M
-    )
-    return min(legal, key=lambda p: math.dist(start, p) + math.dist(p, goal), default=None)
+    start_clearance = min(THROW_IN_RECEIVER_CLEARANCE_M, math.dist(start, receiver))
+    for x, y in (receiver, goal):
+        options = (
+            clamp_inside_field(context, x - side * dy * scale, y + side * dx * scale,
+                               margin=OPP_SET_PLAY_FIELD_MARGIN_M)
+            for side in (1., -1.)
+        )
+        legal = (
+            point for point in options
+            if segment_gap(start, point, ball_xy) >= EXIT_CLEARANCE
+            and segment_gap(point, goal, ball_xy) >= EXIT_CLEARANCE
+            and segment_gap(start, point, receiver) >= start_clearance
+            and segment_gap(point, goal, receiver) >= THROW_IN_RECEIVER_CLEARANCE_M
+        )
+        waypoint = min(legal, key=lambda p: math.dist(start, p) + math.dist(p, goal), default=None)
+        if waypoint is not None:
+            return waypoint
+    return None
 
 
 def move_straight(player, goal, speed):
