@@ -179,6 +179,26 @@ class OpponentExitTest(unittest.TestCase):
         self.assertGreaterEqual(opponent_exit.segment_gap(waypoint,mark,receiver),.55)
         self.assertEqual(opponent_exit.mark_waypoint(context,waypoint,mark,receiver,context.ball),mark)
 
+    def test_marker_keeps_moving_inside_detour_arrival_radius(self):
+        context=replace(self.context,ball=BallState(-6,4.45),game=replace(
+            self.context.game,set_play=SetPlay.THROW_IN),
+            opponents={2:RobotState(2,Pose2D(-6.4,-1,0))})
+        mark,receiver=opponent_exit.throw_in_mark(context,context.ball)
+        start=(-5.511844409415785,-.7364773147262025)
+        waypoint=opponent_exit.mark_waypoint(context,start,mark,receiver,context.ball)
+        self.assertNotEqual(waypoint,mark)
+        self.assertLess(math.dist(start,waypoint),.15)
+        p=Receiver(2,(*start,0))
+        for _ in range(250):
+            opponent_exit.clear(context,[p])
+            if p.calls[-1]==('stop',):
+                break
+            vx,vy,_=p.calls[-1][1]
+            p.pose=Pose2D(p.pose.x+vx*.03,p.pose.y+vy*.03,0)
+            self.assertGreaterEqual(math.dist((p.pose.x,p.pose.y),receiver),.55)
+        self.assertEqual(p.calls[-1],('stop',))
+        self.assertLessEqual(math.dist((p.pose.x,p.pose.y),mark),.15)
+
 
 if __name__=='__main__':
     unittest.main()

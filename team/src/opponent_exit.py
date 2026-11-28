@@ -123,7 +123,7 @@ def clear(context, players):
         if p is marker:
             p.action = 'opp_set:mark_far'
             distance = math.dist((pose.x, pose.y), waypoint)
-            if distance <= ARRIVE_DIST:
+            if waypoint == goal and distance <= ARRIVE_DIST:
                 p.stop()
             else:
                 move_straight(p, waypoint, min(EXIT_SPEED, distance))
