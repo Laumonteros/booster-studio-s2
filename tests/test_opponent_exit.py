@@ -149,6 +149,19 @@ class OpponentExitTest(unittest.TestCase):
                 self.assertEqual(p.action,'opp_set:wait')
                 self.assertEqual(p.calls[-1],('stop',))
 
+    def test_receiver_behind_infield_margin_does_not_get_non_goalside_mark(self):
+        context=replace(self.context,ball=BallState(-5,4.45),game=replace(
+            self.context.game,set_play=SetPlay.THROW_IN),
+            opponents={2:RobotState(2,Pose2D(-6.8,-1.5,0))})
+        p=Receiver(2,(-5,0,0))
+        opponent_exit.clear(context,[p])
+        self.assertEqual(p.action,'opp_set:wait')
+        self.assertEqual(p.calls,[('stop',)])
+
+        context=replace(context,opponents={2:RobotState(2,Pose2D(-6.6,-1.5,0))})
+        mark=opponent_exit.throw_in_mark_target(context,context.ball)
+        self.assertAlmostEqual(mark[0],-6.7)
+
 
 if __name__=='__main__':
     unittest.main()

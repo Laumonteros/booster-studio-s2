@@ -43,6 +43,8 @@ def throw_in_mark_target(context, ball):
                    default=(ball.x, far_side * context.field.width / 4))
     gx, gy = own_goal(context)
     dx, dy = gx - receiver[0], gy - receiver[1]
+    if receiver[0] <= gx + OPP_SET_PLAY_FIELD_MARGIN_M:
+        return None
     ratio = min(1., THROW_IN_MARK_GOALSIDE_M / math.hypot(dx, dy))
     return clamp_inside_field(context, receiver[0] + ratio * dx,
                               receiver[1] + ratio * dy, margin=OPP_SET_PLAY_FIELD_MARGIN_M)
