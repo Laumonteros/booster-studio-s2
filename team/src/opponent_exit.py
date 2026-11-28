@@ -30,7 +30,7 @@ def target(context, pose, ball):
     return min(points, key=lambda p: math.hypot(p[0] - pose.x, p[1] - pose.y)) if points else None
 
 
-def throw_in_mark_target(context, ball):
+def throw_in_mark(context, ball):
     if context.game.set_play != SetPlay.THROW_IN or ball.x >= 0:
         return None
     far_side = -math.copysign(1., ball.y)
@@ -39,24 +39,54 @@ def throw_in_mark_target(context, ball):
         if r.pose is not None and r.pose.x < 0 and far_side * r.pose.y > 0
     ]
     ball_xy = ball.x, ball.y
-    receiver = min(candidates, key=lambda p: math.dist(p, ball_xy),
-                   default=(ball.x, far_side * context.field.width / 4))
+    opponent = min(candidates, key=lambda p: math.dist(p, ball_xy), default=None)
+    receiver = opponent or (ball.x, far_side * context.field.width / 4)
     gx, gy = own_goal(context)
     dx, dy = gx - receiver[0], gy - receiver[1]
     if receiver[0] <= gx + OPP_SET_PLAY_FIELD_MARGIN_M:
         return None
     ratio = min(1., THROW_IN_MARK_GOALSIDE_M / math.hypot(dx, dy))
-    return clamp_inside_field(context, receiver[0] + ratio * dx,
+    goal = clamp_inside_field(context, receiver[0] + ratio * dx,
                               receiver[1] + ratio * dy, margin=OPP_SET_PLAY_FIELD_MARGIN_M)
+    return goal, opponent
 
 
-def mark_route_is_clear(pose, goal, ball):
-    dx, dy = goal[0] - pose.x, goal[1] - pose.y
+def segment_gap(start, end, point):
+    dx, dy = end[0] - start[0], end[1] - start[1]
     length_sq = dx * dx + dy * dy
-    closest = ((ball.x - pose.x) * dx + (ball.y - pose.y) * dy) / length_sq if length_sq else 0.
+    closest = ((point[0] - start[0]) * dx + (point[1] - start[1]) * dy) / length_sq if length_sq else 0.
     fraction = max(0., min(1., closest))
-    return math.hypot(pose.x + fraction * dx - ball.x,
-                      pose.y + fraction * dy - ball.y) >= EXIT_CLEARANCE
+    return math.dist((start[0] + fraction * dx, start[1] + fraction * dy), point)
+
+
+def mark_waypoint(context, start, goal, receiver, ball):
+    ball_xy = ball.x, ball.y
+    if segment_gap(start, goal, ball_xy) >= EXIT_CLEARANCE and (
+        receiver is None or (
+            math.dist(goal, receiver) >= THROW_IN_RECEIVER_CLEARANCE_M
+            and segment_gap(start, goal, receiver) >= min(
+                THROW_IN_RECEIVER_CLEARANCE_M, math.dist(start, receiver))
+        )
+    ):
+        return goal
+    if receiver is None or math.dist(goal, receiver) < THROW_IN_RECEIVER_CLEARANCE_M:
+        return None
+    dx, dy = goal[0] - receiver[0], goal[1] - receiver[1]
+    scale = THROW_IN_MARK_DETOUR_M / math.hypot(dx, dy)
+    options = [
+        clamp_inside_field(context, receiver[0] - side * dy * scale,
+                           receiver[1] + side * dx * scale, margin=OPP_SET_PLAY_FIELD_MARGIN_M)
+        for side in (1., -1.)
+    ]
+    legal = (
+        point for point in options
+        if segment_gap(start, point, ball_xy) >= EXIT_CLEARANCE
+        and segment_gap(point, goal, ball_xy) >= EXIT_CLEARANCE
+        and segment_gap(start, point, receiver) >= min(
+            THROW_IN_RECEIVER_CLEARANCE_M, math.dist(start, receiver))
+        and segment_gap(point, goal, receiver) >= THROW_IN_RECEIVER_CLEARANCE_M
+    )
+    return min(legal, key=lambda p: math.dist(start, p) + math.dist(p, goal), default=None)
 
 
 def move_straight(player, goal, speed):
@@ -74,22 +104,29 @@ def move_straight(player, goal, speed):
 
 def clear(context, players):
     ball = context.ball
-    mark = throw_in_mark_target(context, ball) if context.game is not None and ball is not None else None
+    mark = throw_in_mark(context, ball) if context.game is not None and ball is not None else None
     marker = None
     if mark is not None:
-        eligible = (p for p in players if p.pose is not None and mark_route_is_clear(p.pose, mark, ball))
-        marker = min(eligible, key=lambda p: (math.dist((p.pose.x, p.pose.y), mark), p.id),
-                     default=None)
+        goal, receiver = mark
+        routes = []
+        for p in players:
+            if p.pose is not None:
+                start = (p.pose.x, p.pose.y)
+                waypoint = mark_waypoint(context, start, goal, receiver, ball)
+                if waypoint is not None:
+                    routes.append((math.dist(start, waypoint) + math.dist(waypoint, goal), p.id, p, waypoint))
+        if routes:
+            _, _, marker, waypoint = min(routes, key=lambda route: route[:2])
     for p in players:
         p.action = 'opp_set:wait'
         pose = p.pose
         if p is marker:
             p.action = 'opp_set:mark_far'
-            distance = math.dist((pose.x, pose.y), mark)
+            distance = math.dist((pose.x, pose.y), waypoint)
             if distance <= ARRIVE_DIST:
                 p.stop()
             else:
-                move_straight(p, mark, min(EXIT_SPEED, distance))
+                move_straight(p, waypoint, min(EXIT_SPEED, distance))
             continue
         if ball is None or pose is None or math.hypot(pose.x-ball.x, pose.y-ball.y) >= EXIT_CLEARANCE:
             p.stop()

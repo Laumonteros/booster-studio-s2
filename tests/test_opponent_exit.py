@@ -114,7 +114,7 @@ class OpponentExitTest(unittest.TestCase):
                 self.assertEqual(yaw,0)
                 self.assertEqual(other.calls,[('stop',)])
 
-                mark=opponent_exit.throw_in_mark_target(context,context.ball)
+                mark,_=opponent_exit.throw_in_mark(context,context.ball)
                 self.assertLess(mark[0],-3)
                 self.assertTrue(0 < -mark[1]*side < 2)
                 marker.pose=Pose2D(*mark,0)
@@ -129,7 +129,7 @@ class OpponentExitTest(unittest.TestCase):
         opponent_exit.clear(context,[blocked,clear])
         self.assertEqual(blocked.calls,[('stop',)])
         self.assertEqual(clear.action,'opp_set:mark_far')
-        mark=opponent_exit.throw_in_mark_target(context,context.ball)
+        mark,_=opponent_exit.throw_in_mark(context,context.ball)
         self.assertLess(mark[0],context.ball.x)
         self.assertLess(mark[1],0)
 
@@ -159,8 +159,25 @@ class OpponentExitTest(unittest.TestCase):
         self.assertEqual(p.calls,[('stop',)])
 
         context=replace(context,opponents={2:RobotState(2,Pose2D(-6.6,-1.5,0))})
-        mark=opponent_exit.throw_in_mark_target(context,context.ball)
+        mark,_=opponent_exit.throw_in_mark(context,context.ball)
         self.assertAlmostEqual(mark[0],-6.7)
+
+    def test_marker_goes_around_receiver_blocking_direct_approach(self):
+        context=replace(self.context,ball=BallState(-6,4.45),game=replace(
+            self.context.game,set_play=SetPlay.THROW_IN),
+            opponents={2:RobotState(2,Pose2D(-3,-2,0))})
+        mark,receiver=opponent_exit.throw_in_mark(context,context.ball)
+        start=tuple(2*r-g for r,g in zip(receiver,mark))
+        p=Receiver(2,(*start,0))
+        opponent_exit.clear(context,[p])
+        self.assertEqual(p.action,'opp_set:mark_far')
+        _,(vx,vy,_)=p.calls[-1]
+        waypoint=opponent_exit.mark_waypoint(context,start,mark,receiver,context.ball)
+        self.assertNotEqual(waypoint,mark)
+        self.assertAlmostEqual(math.atan2(vy,vx),math.atan2(waypoint[1]-start[1],waypoint[0]-start[0]))
+        self.assertGreaterEqual(opponent_exit.segment_gap(start,waypoint,receiver),.55)
+        self.assertGreaterEqual(opponent_exit.segment_gap(waypoint,mark,receiver),.55)
+        self.assertEqual(opponent_exit.mark_waypoint(context,waypoint,mark,receiver,context.ball),mark)
 
 
 if __name__=='__main__':
