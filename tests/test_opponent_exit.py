@@ -7,7 +7,7 @@ from team.src import opponent_exit
 from team.src.field_logic import run
 from team.src.framework.types import (
     ADULT_FIELD_DIMENSIONS as FIELD, BallState, Context,
-    GameControlState, GameState, Pose2D, SetPlay,
+    GameControlState, GameState, Pose2D, RobotState, SetPlay,
 )
 import test_team_dispatch as dispatch_tests
 from test_throw_in import Receiver
@@ -91,6 +91,63 @@ class OpponentExitTest(unittest.TestCase):
         context=replace(self.context,game=replace(self.context.game,set_play=SetPlay.NONE,secondary_time=10))
         run(context,[p],store)
         self.assertEqual(p.calls[-1][0],'walk')
+
+    def test_defensive_throw_in_marks_observed_receiver_on_either_side(self):
+        game=replace(self.context.game,set_play=SetPlay.THROW_IN)
+        for side in (1,-1):
+            with self.subTest(side=side):
+                context=replace(self.context,game=game,ball=BallState(-6,4.45*side),
+                                opponents={1:RobotState(1,Pose2D(-5,4*side,0)),
+                                           2:RobotState(2,Pose2D(-3,-2*side,0)),
+                                           3:RobotState(3)})
+                marker=Receiver(2,(-2.5,1*side,0))
+                other=Receiver(3,(-5,2.3*side,0))
+                for p in (marker,other):
+                    p.context=context
+                store=NS(cur_phase=None,prev_phase=None,normal_attacker=None,kickoff_taker=None)
+                run(context,[marker,other],store)
+                self.assertEqual(marker.action,'opp_set:mark_far')
+                self.assertEqual(marker.calls[-1][0],'velocity')
+                vx,vy,yaw=marker.calls[-1][1]
+                self.assertLess(vx,0)
+                self.assertLess(vy*side,0)
+                self.assertEqual(yaw,0)
+                self.assertEqual(other.calls,[('stop',)])
+
+                mark=opponent_exit.throw_in_mark_target(context,context.ball)
+                self.assertLess(mark[0],-3)
+                self.assertTrue(0 < -mark[1]*side < 2)
+                marker.pose=Pose2D(*mark,0)
+                opponent_exit.clear(context,[marker,other])
+                self.assertEqual(marker.calls[-1],('stop',))
+
+    def test_throw_in_mark_never_crosses_clearance_and_falls_back_to_sector(self):
+        context=replace(self.context,ball=BallState(-5,4.45),game=replace(
+            self.context.game,set_play=SetPlay.THROW_IN))
+        blocked=Receiver(2,(-2.9,4.45,0))
+        clear=Receiver(3,(-2,-1,0))
+        opponent_exit.clear(context,[blocked,clear])
+        self.assertEqual(blocked.calls,[('stop',)])
+        self.assertEqual(clear.action,'opp_set:mark_far')
+        mark=opponent_exit.throw_in_mark_target(context,context.ball)
+        self.assertLess(mark[0],context.ball.x)
+        self.assertLess(mark[1],0)
+
+        blocked.pose=Pose2D(-5,4.1,0)
+        opponent_exit.clear(context,[blocked,clear])
+        self.assertEqual(blocked.action,'opp_set:retreat')
+        self.assertEqual(clear.action,'opp_set:mark_far')
+
+    def test_attacking_half_and_non_throw_in_keep_existing_wait(self):
+        p=Receiver(2,(-2,0,0))
+        for x,set_play in ((1,SetPlay.THROW_IN),(0,SetPlay.THROW_IN),
+                           (-1,SetPlay.CORNER_KICK)):
+            with self.subTest(x=x,set_play=set_play):
+                context=replace(self.context,ball=BallState(x,4.45),game=replace(
+                    self.context.game,set_play=set_play))
+                opponent_exit.clear(context,[p])
+                self.assertEqual(p.action,'opp_set:wait')
+                self.assertEqual(p.calls[-1],('stop',))
 
 
 if __name__=='__main__':
