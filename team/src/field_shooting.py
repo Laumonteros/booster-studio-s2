@@ -1,8 +1,9 @@
 """Normal-play goal-mouth selection without changing native task ownership."""
 import math
 
+from .field_params import POST_RADIUS
 from .field_shooting_params import (
-    CLEARANCE_FORWARD_M, CLEARANCE_GOAL_LINE_M,
+    CLEARANCE_BALL_RADIUS_M, CLEARANCE_FORWARD_M, CLEARANCE_GOAL_LINE_M,
     SHOT_LANE_RADIUS, SHOT_POST_MARGIN, SHOT_RANGE, SHOT_SWITCH_MARGIN,
 )
 from .framework.types import GameState, KICKING_TEAM_NONE, SetPlay
@@ -25,6 +26,18 @@ def clearance(ball, target, opponents):
     return min(gaps, default=math.inf)
 
 
+def defensive_clearance_target(field, ball):
+    goal_x = -field.length / 2
+    post_y = math.copysign(field.goal_width / 2, ball.y)
+    touchline_y = math.copysign(field.width / 2, ball.y)
+    dx, dy = CLEARANCE_FORWARD_M, touchline_y - ball.y
+    px, py = goal_x - ball.x, post_y - ball.y
+    t = max(0., min(1., (px * dx + py * dy) / (dx * dx + dy * dy)))
+    if math.hypot(px - t * dx, py - t * dy) < POST_RADIUS + CLEARANCE_BALL_RADIUS_M:
+        return goal_x + field.goal_area_length, 0.
+    return ball.x + dx, touchline_y
+
+
 def shot_target(player):
     context = player.context
     if player.id==1 or player.action!='attack' or context is None or player.pose is None:
@@ -38,8 +51,7 @@ def shot_target(player):
     if (ball.x <= -goal_x + CLEARANCE_GOAL_LINE_M
             and abs(ball.y) <= context.field.goal_width/2):
         player._normal_shot_y = 0.
-        touchline_y = math.copysign(context.field.width/2, ball.y)
-        return ball.x + CLEARANCE_FORWARD_M, touchline_y
+        return defensive_clearance_target(context.field, ball)
     if ball.x>=goal_x or math.hypot(goal_x-ball.x,ball.y)>SHOT_RANGE:
         player._normal_shot_y = 0.
         return None
