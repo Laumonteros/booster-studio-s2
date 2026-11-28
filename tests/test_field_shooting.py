@@ -35,6 +35,21 @@ class ShootingTest(unittest.TestCase):
         self.player._backend.kick.assert_called_once()
         self.player._backend.release_kick.assert_not_called()
 
+    def test_near_own_post_uses_forward_lateral_clearance_only_in_open_play(self):
+        for sign in (-1, 1):
+            ball = BallState(-6.9, sign * 1.12)
+            self.player.context = replace(self.context, ball=ball)
+            x, y = shot_target(self.player)
+            self.assertGreater(x, ball.x)
+            self.assertEqual(y, sign * FIELD.width / 2)
+            direction, _ = self.player.plan_kick()
+            self.assertGreater(math.cos(direction), 0)
+            self.assertGreater(sign * math.sin(direction), .99)
+        self.player.context = replace(self.player.context,
+                                      game=GameControlState(state=GameState.PLAYING,
+                                                            set_play=SetPlay.GOAL_KICK, kicking_team=1))
+        self.assertIsNone(shot_target(self.player))
+
     def test_clear_center_no_opponents_unknown_and_behind_goal(self):
         for opponents in ({},{1:NS(pose=None)},{1:NS(pose=Pose2D(2.,0.,0.))}):
             self.player.context=replace(self.context,opponents=opponents)

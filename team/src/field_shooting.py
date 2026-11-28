@@ -2,6 +2,7 @@
 import math
 
 from .field_shooting_params import (
+    CLEARANCE_FORWARD_M, CLEARANCE_GOAL_LINE_M,
     SHOT_LANE_RADIUS, SHOT_POST_MARGIN, SHOT_RANGE, SHOT_SWITCH_MARGIN,
 )
 from .framework.types import GameState, KICKING_TEAM_NONE, SetPlay
@@ -34,6 +35,11 @@ def shot_target(player):
             or game.secondary_time>0):
         return None
     goal_x = context.field.length/2
+    if (ball.x <= -goal_x + CLEARANCE_GOAL_LINE_M
+            and abs(ball.y) <= context.field.goal_width/2):
+        player._normal_shot_y = 0.
+        touchline_y = math.copysign(context.field.width/2, ball.y)
+        return ball.x + CLEARANCE_FORWARD_M, touchline_y
     if ball.x>=goal_x or math.hypot(goal_x-ball.x,ball.y)>SHOT_RANGE:
         player._normal_shot_y = 0.
         return None

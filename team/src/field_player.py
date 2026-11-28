@@ -667,10 +667,7 @@ class Player:
         self.walk_to(home, face=face, avoid_ball=True, avoid_robots=True)
 
     def support(self) -> None:
-        """Support on the ball-to-own-goal line at ``SUPPORT_DIST_M``.
-
-        This places the player on a blocking line between the ball and our goal.
-        """
+        """Block goalward in midfield; offer an upfield outlet near our goal."""
         ctx = self.context
         ball = ctx.ball if ctx is not None else None
         if ctx is None or ball is None:
@@ -678,6 +675,10 @@ class Player:
             return
 
         gx, gy = own_goal(ctx)
+        if math.hypot(ball.x - gx, ball.y - gy) <= SUPPORT_OWN_GOAL_RADIUS_M:
+            outlet = (ball.x + SUPPORT_OUTLET_CLEARANCE_M, ball.y)
+            self.move_to_position(outlet)
+            return
         bx, by = _movement_ball(self)
         dx, dy = gx - bx, gy - by
         d = math.hypot(dx, dy)

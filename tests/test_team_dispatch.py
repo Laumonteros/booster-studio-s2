@@ -72,6 +72,17 @@ class DispatchTest(unittest.TestCase):
         self.assertEqual([p.calls[-1][0] for p in self.players], ['walk', 'attack', 'support'])
         self.assertAlmostEqual(self.players[0].calls[-1][1][0], -6.6)
 
+    def test_ball_pinned_by_own_post_sends_support_upfield(self):
+        self.players[1].pose = Pose2D(-6.76, -.05, 0)
+        self.players[2].pose = Pose2D(-7.38, -1.05, 0)
+        ball = (-7.02, -1.12)
+        self.play(ball=ball)
+        self.assertEqual(self.players[2].calls[-1][0], 'attack')
+        action, target = self.players[1].calls[-1]
+        self.assertEqual(action, 'support')
+        self.assertGreater(target[0] - ball[0], 3.)
+        self.assertEqual(target[1], ball[1])
+
     def test_set_and_stop_never_attempt_recovery(self):
         for player in self.players:
             player.ensure_ready = lambda: self.fail('SET/STOP must not start recovery')
