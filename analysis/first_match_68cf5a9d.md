@@ -24,5 +24,5 @@ Roles de campo inferidos; se omite al #2 después de su traslado fuera de la can
 ## Cambios para la próxima prueba
 
 - Con pelota cerca del arco propio, el apoyo ofrece una salida 3,5 m campo arriba en vez de esperar al lado del arquero dentro del radio de inactividad.
-- En juego abierto y con pelota pegada a nuestra línea de gol, el atacante apunta el despeje hacia la banda más cercana, con componente hacia adelante, si el trayecto deja espacio para pasar junto al poste. Si no, despeja hacia adelante y hacia el centro del campo para alejar la pelota del poste. No cambié el arquero, el predictor ni la ejecución de patadas en reinicios.
+- En juego abierto y con pelota pegada a nuestra línea de gol, el atacante compara tres despejes hacia adelante (dos hacia la banda, uno hacia el centro) y elige el que deja más espacio respecto de ambos postes. Si ninguno es seguro, no patea. No cambié el arquero, el predictor ni la ejecución de patadas en reinicios.
 - Para probarlo en la web: abrir `team/` de esta rama en Booster Studio, usar **Build Agent Only**, y subir el `.agent` que genera tu Studio (ver [guía](../docs/GUIA-LOCAL.md)). La geometría se verifica con pruebas unitarias; no equivale a un partido nuevo ni garantiza otra victoria.

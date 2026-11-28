@@ -5,7 +5,7 @@ from types import SimpleNamespace as NS
 from unittest.mock import Mock
 
 from team.src.field_player import Player
-from team.src.field_shooting import clearance, shot_target
+from team.src.field_shooting import clearance, kick_aim, shot_target
 from team.src.framework.types import (
     ADULT_FIELD_DIMENSIONS as FIELD, BallState, Context, GameControlState,
     GameState, Pose2D, SetPlay,
@@ -37,9 +37,9 @@ class ShootingTest(unittest.TestCase):
 
     def test_near_own_line_uses_unobstructed_lateral_clearance_only_in_open_play(self):
         for sign in (-1, 1):
-            ball = BallState(-6.7, sign * .5)
+            ball = BallState(-6.66, sign * 1.29)
             self.player.context = replace(self.context, ball=ball)
-            x, y = shot_target(self.player)
+            x, y = kick_aim(self.player)
             self.assertGreater(x, ball.x)
             self.assertEqual(y, sign * FIELD.width / 2)
             direction, _ = self.player.plan_kick()
@@ -49,17 +49,28 @@ class ShootingTest(unittest.TestCase):
                                       game=GameControlState(state=GameState.PLAYING,
                                                             set_play=SetPlay.GOAL_KICK, kicking_team=1))
         self.assertIsNone(shot_target(self.player))
+        self.assertEqual(kick_aim(self.player), (7.25, 0.))
 
     def test_own_post_scramble_clears_upfield_away_from_post(self):
         for x in (-7.02, -6.9, -6.75):
             for sign in (-1, 1):
                 ball = BallState(x, sign * 1.12)
                 self.player.context = replace(self.context, ball=ball)
-                target_x, target_y = shot_target(self.player)
+                target_x, target_y = kick_aim(self.player)
                 self.assertGreater(target_x, ball.x)
                 self.assertEqual(target_y, 0.)
                 post_dx, post_dy = ball.x + FIELD.length / 2, ball.y - sign * FIELD.goal_width / 2
                 self.assertGreater(post_dx * (target_x - ball.x) + post_dy * (target_y - ball.y), 0.)
+
+    def test_ball_behind_line_level_with_post_blocks_kick_instead_of_falling_back(self):
+        for sign in (-1, 1):
+            ball = BallState(-7.13, sign * 1.29)
+            self.player.context = replace(self.context, ball=ball,
+                                          teammates={2:NS(pose=Pose2D(-6.8, sign * 1.29, 0.))})
+            self.assertIsNone(self.player.plan_kick())
+            self.player.attack()
+            self.player._backend.kick.assert_not_called()
+            self.player._backend.release_kick.assert_called()
 
     def test_clear_center_no_opponents_unknown_and_behind_goal(self):
         for opponents in ({},{1:NS(pose=None)},{1:NS(pose=Pose2D(2.,0.,0.))}):

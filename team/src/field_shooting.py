@@ -26,32 +26,53 @@ def clearance(ball, target, opponents):
     return min(gaps, default=math.inf)
 
 
+def post_clearance(ball, target, post):
+    dx, dy = target[0] - ball.x, target[1] - ball.y
+    px, py = post[0] - ball.x, post[1] - ball.y
+    t = max(0., min(1., (px * dx + py * dy) / (dx * dx + dy * dy)))
+    return math.hypot(px - t * dx, py - t * dy)
+
+
 def defensive_clearance_target(field, ball):
     goal_x = -field.length / 2
-    post_y = math.copysign(field.goal_width / 2, ball.y)
+    posts = [(goal_x, sign * field.goal_width / 2) for sign in (-1, 1)]
     touchline_y = math.copysign(field.width / 2, ball.y)
-    dx, dy = CLEARANCE_FORWARD_M, touchline_y - ball.y
-    px, py = goal_x - ball.x, post_y - ball.y
-    t = max(0., min(1., (px * dx + py * dy) / (dx * dx + dy * dy)))
-    if math.hypot(px - t * dx, py - t * dy) < POST_RADIUS + CLEARANCE_BALL_RADIUS_M:
-        return goal_x + field.goal_area_length, 0.
-    return ball.x + dx, touchline_y
+    forward_x = goal_x + field.goal_area_length
+    candidates = ((ball.x + CLEARANCE_FORWARD_M, touchline_y),
+                  (forward_x, touchline_y), (forward_x, 0.))
+    start_gap = min(math.hypot(x - ball.x, y - ball.y) for x, y in posts)
+    required_gap = min(POST_RADIUS + CLEARANCE_BALL_RADIUS_M, start_gap)
+    gaps = [min(post_clearance(ball, target, post) for post in posts) for target in candidates]
+    best = max(range(len(gaps)), key=gaps.__getitem__)
+    return candidates[best] if gaps[best] >= required_gap else None
+
+
+def normal_attack(player):
+    context = player.context
+    if player.id==1 or player.action!='attack' or context is None or player.pose is None:
+        return False
+    game = context.game
+    return (game is not None and context.ball is not None and game.state==GameState.PLAYING
+            and not game.stopped and game.set_play==SetPlay.NONE
+            and game.kicking_team==KICKING_TEAM_NONE and game.secondary_time<=0)
+
+
+def kick_aim(player):
+    context = player.context
+    field, ball = context.field, context.ball
+    if (normal_attack(player) and ball.x <= -field.length / 2 + CLEARANCE_GOAL_LINE_M
+            and abs(ball.y) <= field.goal_width / 2):
+        player._normal_shot_y = 0.
+        return defensive_clearance_target(field, ball)
+    return shot_target(player) or opponent_goal(context)
 
 
 def shot_target(player):
+    if not normal_attack(player):
+        return None
     context = player.context
-    if player.id==1 or player.action!='attack' or context is None or player.pose is None:
-        return None
-    game, ball = context.game, context.ball
-    if (game is None or ball is None or game.state!=GameState.PLAYING or game.stopped
-            or game.set_play!=SetPlay.NONE or game.kicking_team!=KICKING_TEAM_NONE
-            or game.secondary_time>0):
-        return None
+    ball = context.ball
     goal_x = context.field.length/2
-    if (ball.x <= -goal_x + CLEARANCE_GOAL_LINE_M
-            and abs(ball.y) <= context.field.goal_width/2):
-        player._normal_shot_y = 0.
-        return defensive_clearance_target(context.field, ball)
     if ball.x>=goal_x or math.hypot(goal_x-ball.x,ball.y)>SHOT_RANGE:
         player._normal_shot_y = 0.
         return None

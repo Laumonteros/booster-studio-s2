@@ -16,9 +16,7 @@ class FieldV6Test(unittest.TestCase):
         root=Path(__file__).parents[1]
         source=root/'sim-3v3-simple-framework/src'
         expected=(source/'player.py').read_text().replace('from .param import','from .field_params import').replace('from .utils.','from .field_utils.')
-        expected=expected.replace('from .field_params import *','from .field_params import *\nfrom .field_shooting import shot_target')
-        expected=expected.replace('\n        kick_target = opponent_goal(ctx)\n','\n        kick_target = shot_target(self) or opponent_goal(ctx)\n')
-        expected=expected.replace("Aim from the current ball position toward the opponent's goal center.", 'Aim from the current ball position toward the selected goal-mouth point.')
+        expected=expected.replace('from .field_params import *','from .field_params import *\nfrom .field_shooting import kick_aim')
         actual = (root/'team/src/field_player.py').read_text()
         def without_predictive_movement(text):
             tree = ast.parse(text)
@@ -26,7 +24,7 @@ class FieldV6Test(unittest.TestCase):
                          if not isinstance(node, ast.FunctionDef) or node.name != '_movement_ball']
             player = next(node for node in tree.body if isinstance(node, ast.ClassDef))
             player.body = [node for node in player.body
-                           if not isinstance(node, ast.FunctionDef) or node.name not in ('attack', 'support')]
+                           if not isinstance(node, ast.FunctionDef) or node.name not in ('attack', 'support', 'plan_kick')]
             return ast.dump(tree)
         self.assertEqual(without_predictive_movement(actual), without_predictive_movement(expected))
         for p in (source/'utils').glob('*.py'):
