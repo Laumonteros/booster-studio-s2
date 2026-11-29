@@ -191,6 +191,9 @@ def _act_our_set_play(context: Context, players: list[Player], store) -> None:
     _act_normal(context, players, store)
 
 def _act_opp_set_play(context: Context, players: list[Player], store) -> None:
+    if get_set_play_type(context) == SetPlay.THROW_IN and opponent_exit.stagger(context, players, store):
+        return
+    store.throw_in_cover_ids = ()
     opponent_exit.clear(context, players)
 
 def _act_ready(context: Context, players: list[Player]) -> None:
@@ -268,6 +271,8 @@ def run(context, players, store):
     store.prev_phase, store.cur_phase = store.cur_phase, current
     if current != Phase.NORMAL:
         _clear_normal_sticky(store)
+    if current != Phase.OPP_SET_PLAY:
+        store.throw_in_cover_ids = ()
     handled = throw_in.handle(context, players, store)
     if handled:
         pass

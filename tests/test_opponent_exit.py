@@ -92,6 +92,78 @@ class OpponentExitTest(unittest.TestCase):
         run(context,[p],store)
         self.assertEqual(p.calls[-1][0],'walk')
 
+    def test_dangerous_throw_in_moves_into_mirrored_goal_side_slots(self):
+        for mirror in (-1, 1):
+            with self.subTest(mirror=mirror):
+                context = replace(self.context, ball=BallState(.54, 4.45 * mirror), game=replace(
+                    self.context.game, set_play=SetPlay.THROW_IN))
+                players = [Receiver(2, (.94, 1.34 * mirror, .4)),
+                           Receiver(3, (2.71, -.16 * mirror, -.3))]
+                store = NS(cur_phase=None, normal_attacker=None)
+                for step in range(280):
+                    run(context, players, store)
+                    for player in players:
+                        cmd = player.calls[-1]
+                        if cmd[0] == 'velocity':
+                            vx, vy, yaw = cmd[1]
+                            self.assertEqual(yaw, 0.)
+                            x, y, heading = player.pose.x, player.pose.y, player.pose.theta
+                            c, s = math.cos(heading), math.sin(heading)
+                            player.pose = Pose2D(x+(c*vx-s*vy)*.03, y+(s*vx+c*vy)*.03, heading)
+                            self.assertGreaterEqual(math.hypot(
+                                player.pose.x-context.ball.x, player.pose.y-context.ball.y), 1.99)
+                        else:
+                            self.assertEqual(cmd[0], 'stop')
+                            self.assertGreater(math.hypot(
+                                player.pose.x-context.ball.x, player.pose.y-context.ball.y), 3.)
+                    if step == 150:
+                        inside = next(p for p in players if p.action == 'opp_throw_in:inside')
+                        self.assertEqual(inside.calls[-1][0], 'stop')
+                inside = next(p for p in players if p.action == 'opp_throw_in:inside')
+                central = next(p for p in players if p.action == 'opp_throw_in:central')
+                self.assertEqual([p.calls[-1][0] for p in players], ['stop', 'stop'])
+                self.assertLess(central.pose.x, inside.pose.x)
+                self.assertLess(abs(central.pose.y), abs(inside.pose.y))
+                line_y = context.ball.y * (7 + inside.pose.x) / (7 + context.ball.x)
+                self.assertAlmostEqual(inside.pose.y, line_y, delta=.16)
+
+    def test_stagger_detours_and_reassigns_to_remaining_available_player(self):
+        context = replace(self.context, ball=BallState(.54, -4.45), game=replace(
+            self.context.game, set_play=SetPlay.THROW_IN))
+        store = NS(cur_phase=None)
+        active = Receiver(3, (2.8, -4.15, 0.))
+        partner = Receiver(2, (-2.34, -2.75, 0.))
+        run(context, [active, partner], store)
+        self.assertEqual(partner.action, 'opp_throw_in:inside')
+        self.assertEqual(active.action, 'opp_throw_in:central')
+        for _ in range(250):
+            run(context, [active], store)
+            self.assertEqual(active.action, 'opp_throw_in:inside')
+            if active.calls[-1][0] == 'stop':
+                break
+            vx, vy, _ = active.calls[-1][1]
+            active.pose = Pose2D(active.pose.x+vx*.03, active.pose.y+vy*.03, 0.)
+            self.assertGreaterEqual(math.hypot(active.pose.x-.54, active.pose.y+4.45), 1.99)
+        self.assertEqual(active.calls[-1][0], 'stop')
+        self.assertLess(active.pose.x, -2.)
+
+    def test_stagger_does_not_run_for_far_throw_ins_other_set_plays_or_pause(self):
+        for set_play, x, y, stopped, expected in (
+                (SetPlay.THROW_IN, 4., -4.45, False, 'opp_set:wait'),
+                (SetPlay.THROW_IN, .54, -2., False, 'opp_set:wait'),
+                (SetPlay.CORNER_KICK, .54, -4.45, False, 'opp_set:wait'),
+                (SetPlay.GOAL_KICK, .54, -4.45, False, 'opp_set:wait'),
+                (SetPlay.THROW_IN, .54, -4.45, True, 'stopped')):
+            with self.subTest(set_play=set_play, x=x, y=y, stopped=stopped):
+                context = replace(self.context, ball=BallState(x, y), game=replace(
+                    self.context.game, set_play=set_play, stopped=stopped))
+                player = Receiver(2, (2.71, .16, 0.))
+                store = NS(cur_phase=None, throw_in_cover_ids=(2,))
+                run(context, [player], store)
+                self.assertEqual(player.action, expected)
+                self.assertEqual(player.calls, [('stop',)])
+                self.assertEqual(store.throw_in_cover_ids, ())
+
 
 if __name__=='__main__':
     unittest.main()
