@@ -1,0 +1,628 @@
+{
+  "selected_matches": [
+    "batch-01/match-01",
+    "batch-01/match-02",
+    "batch-01/match-03",
+    "batch-01/match-04",
+    "batch-02/match-01",
+    "batch-02/match-02",
+    "batch-02/match-03",
+    "batch-02/match-04",
+    "batch-03/match-01",
+    "batch-03/match-02",
+    "batch-03/match-03",
+    "batch-03/match-04",
+    "batch-04/match-01",
+    "batch-04/match-02",
+    "batch-04/match-03",
+    "batch-04/match-04"
+  ],
+  "packages": {
+    "batch-01": "7a593a217be77f1dcb03ac0fcdacc710f2a2c04f70c491c3a181761f8a867d50",
+    "batch-02": "0c0b3c968c0f2e873607888ff9a80bf0b853d09b49fffaeca4458f17400b8b48",
+    "batch-03": "2986ac556bae001c9de0b1f7bfd68561a80fdafb6db23aa9315ded86a41d13d7",
+    "batch-04": "947a50e27161b533233198ef842478a470f67ac046ca25164cc9dee970e490f0"
+  },
+  "variant": {
+    "aggregate": {
+      "wdl": {
+        "loss": 8,
+        "win": 8
+      },
+      "gf": 33,
+      "ga": 28,
+      "our_penalties": {
+        "illegalPosition": 2,
+        "inactiveRobot": 1
+      },
+      "their_penalties": {
+        "motionInSet": 3,
+        "stopped_motion": 1,
+        "fallenRobot": 6,
+        "illegalPosition": 1,
+        "defender_set_play_interference": 2
+      },
+      "opponent_throw_ins": 24,
+      "opponent_throw_ins_taken": 20,
+      "stagger_activations": 6,
+      "quick_goals_against": 3,
+      "quick_goals_against_after_stagger": 1
+    },
+    "matches": {
+      "batch-01/match-01": {
+        "opponent_throw_ins": [
+          {
+            "start_event": "batch-01-match-01:63",
+            "sim_time": 199.46800000022432,
+            "first_action": null,
+            "stagger_ticks": 0,
+            "active_tick_count": 155,
+            "touch_event": "batch-01-match-01:65",
+            "goal": null,
+            "our_penalties": []
+          }
+        ],
+        "our_penalties_with_recent_stagger": [],
+        "throw_ins_with_telemetry": 1
+      },
+      "batch-01/match-02": {
+        "opponent_throw_ins": [
+          {
+            "start_event": "batch-01-match-02:93",
+            "sim_time": 235.20200000039495,
+            "first_action": {
+              "wall": 1795931770.8997355,
+              "ball": [
+                -0.25655310535708925,
+                -4.45
+              ],
+              "roles": {
+                "2": "opp_throw_in:inside",
+                "3": "opp_throw_in:central"
+              }
+            },
+            "stagger_ticks": 331,
+            "active_tick_count": 336,
+            "touch_event": "batch-01-match-02:95",
+            "goal": null,
+            "our_penalties": []
+          },
+          {
+            "start_event": "batch-01-match-02:149",
+            "sim_time": 382.3000000010973,
+            "first_action": null,
+            "stagger_ticks": 0,
+            "active_tick_count": 296,
+            "touch_event": "batch-01-match-02:151",
+            "goal": null,
+            "our_penalties": []
+          }
+        ],
+        "our_penalties_with_recent_stagger": [],
+        "throw_ins_with_telemetry": 2
+      },
+      "batch-01/match-03": {
+        "opponent_throw_ins": [
+          {
+            "start_event": "batch-01-match-03:66",
+            "sim_time": 156.62800000001977,
+            "first_action": null,
+            "stagger_ticks": 0,
+            "active_tick_count": 356,
+            "touch_event": "batch-01-match-03:68",
+            "goal": {
+              "event": "batch-01-match-03:73",
+              "seconds_after_touch": 6.4
+            },
+            "our_penalties": []
+          },
+          {
+            "start_event": "batch-01-match-03:98",
+            "sim_time": 229.19800000036628,
+            "first_action": null,
+            "stagger_ticks": 0,
+            "active_tick_count": 327,
+            "touch_event": "batch-01-match-03:100",
+            "goal": null,
+            "our_penalties": []
+          }
+        ],
+        "our_penalties_with_recent_stagger": [],
+        "throw_ins_with_telemetry": 2
+      },
+      "batch-01/match-04": {
+        "opponent_throw_ins": [
+          {
+            "start_event": "batch-01-match-04:88",
+            "sim_time": 271.7780000005696,
+            "first_action": {
+              "wall": 1795933152.052007,
+              "ball": [
+                -3.0430415368444077,
+                -4.45
+              ],
+              "roles": {
+                "2": "opp_throw_in:inside",
+                "3": "opp_throw_in:central"
+              }
+            },
+            "stagger_ticks": 181,
+            "active_tick_count": 182,
+            "touch_event": "batch-01-match-04:90",
+            "goal": {
+              "event": "batch-01-match-04:94",
+              "seconds_after_touch": 2.516
+            },
+            "our_penalties": []
+          },
+          {
+            "start_event": "batch-01-match-04:168",
+            "sim_time": 518.0000000015747,
+            "first_action": null,
+            "stagger_ticks": 0,
+            "active_tick_count": 344,
+            "touch_event": "batch-01-match-04:170",
+            "goal": null,
+            "our_penalties": []
+          }
+        ],
+        "our_penalties_with_recent_stagger": [],
+        "throw_ins_with_telemetry": 2
+      },
+      "batch-02/match-01": {
+        "opponent_throw_ins": [
+          {
+            "start_event": "batch-02-match-01:144",
+            "sim_time": 418.0240000012679,
+            "first_action": null,
+            "stagger_ticks": 0,
+            "active_tick_count": 298,
+            "touch_event": "batch-02-match-01:146",
+            "goal": null,
+            "our_penalties": []
+          }
+        ],
+        "our_penalties_with_recent_stagger": [],
+        "throw_ins_with_telemetry": 1
+      },
+      "batch-02/match-02": {
+        "opponent_throw_ins": [
+          {
+            "start_event": "batch-02-match-02:116",
+            "sim_time": 342.028000000905,
+            "first_action": null,
+            "stagger_ticks": 0,
+            "active_tick_count": 542,
+            "touch_event": "batch-02-match-02:118",
+            "goal": null,
+            "our_penalties": []
+          }
+        ],
+        "our_penalties_with_recent_stagger": [],
+        "throw_ins_with_telemetry": 1
+      },
+      "batch-02/match-03": {
+        "opponent_throw_ins": [
+          {
+            "start_event": "batch-02-match-03:184",
+            "sim_time": 445.44800000139884,
+            "first_action": {
+              "wall": 1795934816.2223082,
+              "ball": [
+                -3.091356589818438,
+                -4.45
+              ],
+              "roles": {
+                "2": "opp_throw_in:inside"
+              }
+            },
+            "stagger_ticks": 1715,
+            "active_tick_count": 1729,
+            "touch_event": "batch-02-match-03:189",
+            "goal": null,
+            "our_penalties": []
+          },
+          {
+            "start_event": "batch-02-match-03:197",
+            "sim_time": 481.710000001572,
+            "first_action": null,
+            "stagger_ticks": 0,
+            "active_tick_count": 298,
+            "touch_event": "batch-02-match-03:199",
+            "goal": {
+              "event": "batch-02-match-03:203",
+              "seconds_after_touch": 2.952
+            },
+            "our_penalties": []
+          }
+        ],
+        "our_penalties_with_recent_stagger": [],
+        "throw_ins_with_telemetry": 2
+      },
+      "batch-02/match-04": {
+        "opponent_throw_ins": [],
+        "our_penalties_with_recent_stagger": []
+      },
+      "batch-03/match-01": {
+        "opponent_throw_ins": [
+          {
+            "start_event": "batch-03-match-01:139",
+            "sim_time": 472.38000000152743,
+            "first_action": null,
+            "stagger_ticks": 0,
+            "active_tick_count": 1052,
+            "touch_event": null,
+            "goal": null,
+            "our_penalties": [
+              {
+                "event": "batch-03-match-01:142",
+                "robot": 3,
+                "reason": "illegalPosition"
+              }
+            ]
+          },
+          {
+            "start_event": "batch-03-match-01:149",
+            "sim_time": 491.76000000161997,
+            "first_action": null,
+            "stagger_ticks": 0,
+            "active_tick_count": 70,
+            "touch_event": null,
+            "goal": null,
+            "our_penalties": []
+          }
+        ],
+        "our_penalties_with_recent_stagger": [],
+        "throw_ins_with_telemetry": 2
+      },
+      "batch-03/match-02": {
+        "opponent_throw_ins": [
+          {
+            "start_event": "batch-03-match-02:101",
+            "sim_time": 367.6120000010272,
+            "first_action": null,
+            "stagger_ticks": 0,
+            "active_tick_count": 272,
+            "touch_event": "batch-03-match-02:103",
+            "goal": null,
+            "our_penalties": []
+          }
+        ],
+        "our_penalties_with_recent_stagger": [],
+        "throw_ins_with_telemetry": 1
+      },
+      "batch-03/match-03": {
+        "opponent_throw_ins": [
+          {
+            "start_event": "batch-03-match-03:78",
+            "sim_time": 244.49600000043932,
+            "first_action": {
+              "wall": 1795934253.2167244,
+              "ball": [
+                0.8162878322492882,
+                4.45
+              ],
+              "roles": {
+                "2": "opp_throw_in:central",
+                "3": "opp_throw_in:inside"
+              }
+            },
+            "stagger_ticks": 172,
+            "active_tick_count": 182,
+            "touch_event": "batch-03-match-03:80",
+            "goal": null,
+            "our_penalties": []
+          },
+          {
+            "start_event": "batch-03-match-03:139",
+            "sim_time": 462.6980000014812,
+            "first_action": null,
+            "stagger_ticks": 0,
+            "active_tick_count": 354,
+            "touch_event": "batch-03-match-03:141",
+            "goal": null,
+            "our_penalties": []
+          }
+        ],
+        "our_penalties_with_recent_stagger": [],
+        "throw_ins_with_telemetry": 2
+      },
+      "batch-03/match-04": {
+        "opponent_throw_ins": [
+          {
+            "start_event": "batch-03-match-04:165",
+            "sim_time": 564.756000000469,
+            "first_action": {
+              "wall": 1795935144.5755844,
+              "ball": [
+                -2.9436540475490904,
+                -4.45
+              ],
+              "roles": {
+                "2": "opp_throw_in:inside",
+                "3": "opp_throw_in:central"
+              }
+            },
+            "stagger_ticks": 9,
+            "active_tick_count": 24,
+            "touch_event": null,
+            "goal": null,
+            "our_penalties": [
+              {
+                "event": "batch-03-match-04:168",
+                "robot": 3,
+                "reason": "illegalPosition"
+              }
+            ]
+          },
+          {
+            "start_event": "batch-03-match-04:175",
+            "sim_time": 568.562000000379,
+            "first_action": null,
+            "stagger_ticks": 0,
+            "active_tick_count": 2,
+            "touch_event": null,
+            "goal": null,
+            "our_penalties": []
+          }
+        ],
+        "our_penalties_with_recent_stagger": [
+          {
+            "event": "batch-03-match-04:168",
+            "robot": 3,
+            "reason": "illegalPosition",
+            "game": {
+              "phase": "firstHalf",
+              "state": "playing",
+              "setPlay": "throwIn",
+              "kickingSide": "home",
+              "droppedBall": false,
+              "stopped": false,
+              "secondaryTime": 44.20400000001882
+            },
+            "stagger_age_seconds": 0.016,
+            "stagger_action_at_penalty": true,
+            "last_stagger_tick": {
+              "wall": 1795935144.847952,
+              "ball": [
+                -2.9436540475490904,
+                -4.45
+              ],
+              "pose": [
+                -3.2065918990680795,
+                -3.29803647700054,
+                -0.31780505910544754
+              ],
+              "action": "opp_throw_in:central",
+              "velocities": [
+                [
+                  -0.3870243305912251,
+                  0.642426779898234,
+                  0.0
+                ]
+              ]
+            },
+            "snapshot": {
+              "wall": 1795935144.847952,
+              "ball": [
+                -2.9436540475490904,
+                -4.45
+              ],
+              "pose": [
+                -3.2065918990680795,
+                -3.29803647700054,
+                -0.31780505910544754
+              ],
+              "action": "opp_throw_in:central",
+              "velocities": [
+                [
+                  -0.3870243305912251,
+                  0.642426779898234,
+                  0.0
+                ]
+              ]
+            }
+          }
+        ],
+        "throw_ins_with_telemetry": 2
+      },
+      "batch-04/match-01": {
+        "opponent_throw_ins": [
+          {
+            "start_event": "batch-04-match-01:213",
+            "sim_time": 618.8759999991893,
+            "first_action": null,
+            "stagger_ticks": 0,
+            "active_tick_count": 246,
+            "touch_event": "batch-04-match-01:215",
+            "goal": null,
+            "our_penalties": []
+          }
+        ],
+        "our_penalties_with_recent_stagger": [],
+        "throw_ins_with_telemetry": 1
+      },
+      "batch-04/match-02": {
+        "opponent_throw_ins": [
+          {
+            "start_event": "batch-04-match-02:23",
+            "sim_time": 37.614000000000004,
+            "first_action": null,
+            "stagger_ticks": 0,
+            "active_tick_count": 406,
+            "touch_event": "batch-04-match-02:25",
+            "goal": null,
+            "our_penalties": []
+          },
+          {
+            "start_event": "batch-04-match-02:213",
+            "sim_time": 541.7440000010132,
+            "first_action": null,
+            "stagger_ticks": 0,
+            "active_tick_count": 370,
+            "touch_event": "batch-04-match-02:215",
+            "goal": null,
+            "our_penalties": []
+          }
+        ],
+        "our_penalties_with_recent_stagger": [],
+        "throw_ins_with_telemetry": 2
+      },
+      "batch-04/match-03": {
+        "opponent_throw_ins": [],
+        "our_penalties_with_recent_stagger": []
+      },
+      "batch-04/match-04": {
+        "opponent_throw_ins": [
+          {
+            "start_event": "batch-04-match-04:23",
+            "sim_time": 40.86000000000397,
+            "first_action": null,
+            "stagger_ticks": 0,
+            "active_tick_count": 298,
+            "touch_event": "batch-04-match-04:25",
+            "goal": null,
+            "our_penalties": []
+          },
+          {
+            "start_event": "batch-04-match-04:105",
+            "sim_time": 257.2200000005001,
+            "first_action": null,
+            "stagger_ticks": 0,
+            "active_tick_count": 331,
+            "touch_event": "batch-04-match-04:107",
+            "goal": null,
+            "our_penalties": []
+          },
+          {
+            "start_event": "batch-04-match-04:231",
+            "sim_time": 585.4599999999795,
+            "first_action": {
+              "wall": 1795934964.6729004,
+              "ball": [
+                0.17871737726612125,
+                4.45
+              ],
+              "roles": {
+                "2": "opp_throw_in:central",
+                "3": "opp_throw_in:inside"
+              }
+            },
+            "stagger_ticks": 987,
+            "active_tick_count": 997,
+            "touch_event": "batch-04-match-04:233",
+            "goal": null,
+            "our_penalties": []
+          }
+        ],
+        "our_penalties_with_recent_stagger": [],
+        "throw_ins_with_telemetry": 3
+      }
+    }
+  },
+  "telemetry": {
+    "matches_with_data": [
+      "batch-01/match-01",
+      "batch-01/match-02",
+      "batch-01/match-03",
+      "batch-01/match-04",
+      "batch-02/match-01",
+      "batch-02/match-02",
+      "batch-02/match-03",
+      "batch-03/match-01",
+      "batch-03/match-02",
+      "batch-03/match-03",
+      "batch-03/match-04",
+      "batch-04/match-01",
+      "batch-04/match-02",
+      "batch-04/match-04"
+    ],
+    "matches_without_data": [],
+    "opponent_throw_ins_with_ticks": 24,
+    "confirmed_activations": 6,
+    "quick_goals_after_stagger": 1,
+    "penalties_to_review": [
+      {
+        "event": "batch-03-match-04:168",
+        "robot": 3,
+        "reason": "illegalPosition",
+        "game": {
+          "phase": "firstHalf",
+          "state": "playing",
+          "setPlay": "throwIn",
+          "kickingSide": "home",
+          "droppedBall": false,
+          "stopped": false,
+          "secondaryTime": 44.20400000001882
+        },
+        "stagger_age_seconds": 0.016,
+        "stagger_action_at_penalty": true,
+        "last_stagger_tick": {
+          "wall": 1795935144.847952,
+          "ball": [
+            -2.9436540475490904,
+            -4.45
+          ],
+          "pose": [
+            -3.2065918990680795,
+            -3.29803647700054,
+            -0.31780505910544754
+          ],
+          "action": "opp_throw_in:central",
+          "velocities": [
+            [
+              -0.3870243305912251,
+              0.642426779898234,
+              0.0
+            ]
+          ]
+        },
+        "snapshot": {
+          "wall": 1795935144.847952,
+          "ball": [
+            -2.9436540475490904,
+            -4.45
+          ],
+          "pose": [
+            -3.2065918990680795,
+            -3.29803647700054,
+            -0.31780505910544754
+          ],
+          "action": "opp_throw_in:central",
+          "velocities": [
+            [
+              -0.3870243305912251,
+              0.642426779898234,
+              0.0
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  "main": {
+    "wdl": {
+      "win": 21,
+      "loss": 7,
+      "draw": 4
+    },
+    "gf": 75,
+    "ga": 50,
+    "our_penalties": {
+      "inactiveRobot": 6,
+      "illegalPosition": 5,
+      "fallenRobot": 4,
+      "motionInSet": 2
+    },
+    "their_penalties": {
+      "illegalPosition": 3,
+      "fallenRobot": 8,
+      "motionInSet": 6
+    },
+    "opponent_throw_ins": 63,
+    "opponent_throw_ins_taken": 57,
+    "stagger_activations": 0,
+    "quick_goals_against": 3,
+    "quick_goals_against_after_stagger": 0
+  }
+}
