@@ -45,6 +45,12 @@ class FakePlayer:
     def kick(self, direction, power):
         self.calls.append(('kick', direction, power))
 
+    def release_kick(self):
+        self.calls.append(('release',))
+
+    def set_velocity(self, *velocity):
+        self.calls.append(('velocity', velocity))
+
 
 class DispatchTest(unittest.TestCase):
     @classmethod

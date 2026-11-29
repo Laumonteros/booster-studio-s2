@@ -10,7 +10,7 @@ from team.src.framework.types import (
     GameControlState, GameState, Pose2D, SetPlay,
 )
 import test_team_dispatch as dispatch_tests
-from test_throw_in import Receiver
+from test_team_dispatch import FakePlayer as Receiver
 
 
 class OpponentExitTest(unittest.TestCase):

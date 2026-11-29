@@ -7,7 +7,7 @@ from .field_params import *
 from .field_player import Player
 from .ball_prediction import BallPredictor
 from .field_utils import angle_to, clamp_inside_field, dist, opponent_goal, own_goal
-from . import throw_in
+from . import own_restart
 from . import opponent_exit
 
 class Phase(Enum):
@@ -177,18 +177,12 @@ def _act_opp_kickoff(context: Context, players: list[Player]) -> None:
         p.walk_to(target, avoid_ball=True, avoid_robots=True)
 
 def _act_our_set_play(context: Context, players: list[Player], store) -> None:
-    """Dispatch our set play by type. TODO: add strategy; defaults to normal."""
+    """Dispatch quick clearances; other set plays retain normal tactics."""
     set_play = get_set_play_type(context)
-    if set_play == SetPlay.THROW_IN:
+    if set_play in (SetPlay.THROW_IN, SetPlay.GOAL_KICK):
+        store.normal_attacker = own_restart.clear(context, players, store)
+    else:
         _act_normal(context, players, store)
-        return
-    if set_play == SetPlay.CORNER_KICK:
-        _act_normal(context, players, store)
-        return
-    if set_play == SetPlay.GOAL_KICK:
-        _act_normal(context, players, store)
-        return
-    _act_normal(context, players, store)
 
 def _act_opp_set_play(context: Context, players: list[Player], store) -> None:
     opponent_exit.clear(context, players)
@@ -268,10 +262,9 @@ def run(context, players, store):
     store.prev_phase, store.cur_phase = store.cur_phase, current
     if current != Phase.NORMAL:
         _clear_normal_sticky(store)
-    handled = throw_in.handle(context, players, store)
-    if handled:
-        pass
-    elif current == Phase.NORMAL:
+    if current != Phase.OUR_SET_PLAY or get_set_play_type(context) not in (SetPlay.THROW_IN, SetPlay.GOAL_KICK):
+        store.own_restart = None
+    if current == Phase.NORMAL:
         _act_normal(context, players, store)
     elif current == Phase.OUR_KICKOFF:
         _act_our_kickoff(context, players, store)
