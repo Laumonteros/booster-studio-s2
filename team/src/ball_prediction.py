@@ -1,10 +1,12 @@
-"""Short-window ball motion estimates for roamer movement only."""
+"""Short-window ball motion estimates for roamers."""
 import math
 
 from .field_params import (
     BALL_PRED_WINDOW_S, BALL_PRED_GAP_S, BALL_PRED_MAX_SPEED_MPS,
     BALL_PRED_SLOW_MPS, BALL_PRED_HORIZON_S, BALL_PRED_FRICTION,
     BALL_PRED_WALK_MPS, BALL_PRED_MARGIN_M,
+    ROAMER_INTERCEPT_MIN_SPEED_MPS, ROAMER_INTERCEPT_MAX_SAMPLE_AGE_S,
+    ROAMER_INTERCEPT_MIN_SAMPLE_SPAN_S,
 )
 
 
@@ -44,6 +46,14 @@ class BallPredictor:
         )
         if math.hypot(*self.velocity) < BALL_PRED_SLOW_MPS:
             self.velocity = (0.0, 0.0)
+
+    def has_fast_fresh_motion(self, now):
+        return (
+            len(self.samples) >= 3
+            and self.samples[-1][0] - self.samples[0][0] >= ROAMER_INTERCEPT_MIN_SAMPLE_SPAN_S
+            and 0.0 <= now - self.samples[-1][0] <= ROAMER_INTERCEPT_MAX_SAMPLE_AGE_S
+            and math.hypot(*self.velocity) >= ROAMER_INTERCEPT_MIN_SPEED_MPS
+        )
 
     def target(self, ball, pose, field):
         if self.velocity == (0.0, 0.0) or pose is None:

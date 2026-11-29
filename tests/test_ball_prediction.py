@@ -9,7 +9,7 @@ from team.src.field_player import Player, _behind_ball
 from team.src.field_logic import run
 from team.src.framework.types import (
     ADULT_FIELD_DIMENSIONS as FIELD, BallState, Context, Pose2D,
-    GameControlState, GameState,
+    GameControlState, GameState, SetPlay,
 )
 
 
@@ -108,6 +108,69 @@ class BallPredictionTest(unittest.TestCase):
         with patch.object(player, 'walk_to') as walk:
             player.attack((7.25, 0.))
         self.assertEqual(walk.call_args.args[0], _behind_ball(ball.x, ball.y, (7.25, 0.), CHASE_BEHIND_M))
+
+
+class InterceptAssignmentTest(unittest.TestCase):
+    def moving(self, speed=3.0, samples=5):
+        predictor = BallPredictor()
+        for i in range(samples):
+            t = i * .04
+            ball = BallState(speed * (t - (samples - 1) * .04), 0., t)
+            predictor.observe(ball, t)
+        return predictor, ball
+
+    def play(self, *, speed=3.0, samples=5, age=0.0, preferred=2, kicking=False,
+             game=None, poses=None):
+        predictor, ball = self.moving(speed, samples)
+        sign = 1 if speed >= 0 else -1
+        poses = poses or [Pose2D(-2.1 * sign, 0., 0. if sign > 0 else math.pi),
+                          Pose2D(2.7 * sign, 0., math.pi if sign > 0 else 0.)]
+        players = [NS(id=i, pose=pose, is_fallen=False, is_kicking=kicking and i == 2,
+                      attack=Mock(), support=Mock()) for i, pose in enumerate(poses, 2)]
+        store = NS(cur_phase=None, prev_phase=None, normal_attacker=preferred,
+                   kickoff_taker=None, ball_predictor=predictor)
+        context = Context(ball.last_seen_at + age, .03, 1, FIELD, ball=ball,
+                          game=game or GameControlState(state=GameState.PLAYING))
+        attacker = run(context, players, store)
+        for player in players:
+            if player.id == attacker:
+                player.attack.assert_called_once_with()
+                player.support.assert_not_called()
+            else:
+                player.support.assert_called_once_with()
+                player.attack.assert_not_called()
+        return attacker
+
+    def test_rolling_toward_farther_roamer_switches_in_both_directions(self):
+        for speed in (-3.0, 3.0):
+            with self.subTest(speed=speed):
+                self.assertEqual(self.play(speed=speed), 3)
+
+    def test_turn_time_breaks_a_tie_in_distance_to_the_lead(self):
+        poses = [Pose2D(1.35, -2.4, -math.pi / 2), Pose2D(1.35, 2.4, -math.pi / 2)]
+        self.assertEqual(self.play(poses=poses), 3)
+
+    def test_time_margin_keeps_incumbent_for_small_advantage(self):
+        poses = [Pose2D(1.35, -2.4, math.pi / 2), Pose2D(1.35, 2.3, -math.pi / 2)]
+        self.assertEqual(self.play(poses=poses), 2)
+        self.assertEqual(self.play(poses=poses, preferred=99), 3)
+
+    def test_distance_fallback_preserves_hysteresis(self):
+        poses = [Pose2D(-2.1, 0.), Pose2D(2.3, 0., math.pi)]
+        for overrides in (dict(speed=.8), dict(age=.25), dict(samples=2), dict(kicking=True)):
+            with self.subTest(overrides=overrides):
+                self.assertEqual(self.play(poses=poses, preferred=3, **overrides), 3)
+                self.assertEqual(self.play(preferred=2, **overrides), 2)
+
+    def test_own_restart_and_unknown_restart_owner_do_not_use_eta(self):
+        for owner in (1, 255):
+            with self.subTest(owner=owner):
+                game = GameControlState(state=GameState.PLAYING, set_play=SetPlay.GOAL_KICK,
+                                        kicking_team=owner)
+                self.assertEqual(self.play(game=game), 2)
+
+    def test_single_available_roamer_is_selected(self):
+        self.assertEqual(self.play(poses=[Pose2D(-2.1, 0.)], preferred=3), 2)
 
 
 if __name__ == '__main__':

@@ -2,11 +2,11 @@
 import math
 from enum import Enum
 
-from .framework.types import KICKING_TEAM_NONE, Context, GameState, SetPlay
+from .framework.types import KICKING_TEAM_NONE, Context, GameState, Pose2D, SetPlay
 from .field_params import *
 from .field_player import Player
 from .ball_prediction import BallPredictor
-from .field_utils import angle_to, clamp_inside_field, dist, opponent_goal, own_goal
+from .field_utils import angle_to, clamp_inside_field, dist, normalize_angle, opponent_goal, own_goal
 from . import throw_in
 from . import opponent_exit
 
@@ -118,8 +118,44 @@ def _select_closest_attacker(
         return preferred[0]
     return best
 
-def _act_normal(context: Context, players: list[Player], store) -> None:
-    """Assign the nearest field player to attack and the other to support.
+def _arrival_time(pose: Pose2D, target: tuple[float, float]) -> float:
+    dx, dy = target[0] - pose.x, target[1] - pose.y
+    distance = math.hypot(dx, dy)
+    turn = 0.0
+    if distance > OMNI_DIST:
+        error = abs(normalize_angle(math.atan2(dy, dx) - pose.theta))
+        turn = max(0.0, error - TURN_THRESHOLD) / MAX_ANGULAR
+    return distance / BALL_PRED_WALK_MPS + turn
+
+
+def _select_normal_attacker(
+    context: Context,
+    players: list[Player],
+    preferred_id: int | None,
+    predictor: BallPredictor | None,
+) -> Player:
+    baseline = _select_closest_attacker(context, players, preferred_id)
+    if (
+        len(players) < 2 or predictor is None or context.ball is None
+        or not predictor.has_fast_fresh_motion(context.now)
+        or any(p.is_kicking for p in players)
+    ):
+        return baseline
+
+    # Compare both ETAs to one bounded lead, not to different points on the ball path.
+    target = predictor.target(context.ball, baseline.pose, context.field)
+    arrivals = [(p, _arrival_time(p.pose, target)) for p in players]
+    best, best_eta = min(arrivals, key=lambda item: item[1])
+    preferred = next((item for item in arrivals if item[0].id == preferred_id), None)
+    if preferred is not None and preferred[1] <= best_eta + ROAMER_INTERCEPT_KEEP_MARGIN_S:
+        return preferred[0]
+    return best
+
+
+def _act_normal(
+    context: Context, players: list[Player], store, predictor: BallPredictor | None = None,
+) -> None:
+    """Assign one field player to attack and the other to support.
 
     ``players`` contains ready players with known poses. Assign and execute
     their roles directly here.
@@ -127,8 +163,8 @@ def _act_normal(context: Context, players: list[Player], store) -> None:
     if not players:
         return
 
-    attacker = _select_closest_attacker(
-        context, players, getattr(store, "normal_attacker", None),
+    attacker = _select_normal_attacker(
+        context, players, getattr(store, "normal_attacker", None), predictor,
     )
     store.normal_attacker = attacker.id
     attacker.action = "attack"
@@ -272,7 +308,8 @@ def run(context, players, store):
     if handled:
         pass
     elif current == Phase.NORMAL:
-        _act_normal(context, players, store)
+        predictor = store.ball_predictor if context.game.set_play == SetPlay.NONE else None
+        _act_normal(context, players, store, predictor)
     elif current == Phase.OUR_KICKOFF:
         _act_our_kickoff(context, players, store)
     elif current == Phase.OPP_KICKOFF:
