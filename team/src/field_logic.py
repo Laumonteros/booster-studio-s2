@@ -7,7 +7,7 @@ from .field_params import *
 from .field_player import Player
 from .ball_prediction import BallPredictor
 from .field_utils import angle_to, clamp_inside_field, dist, opponent_goal, own_goal
-from . import throw_in
+from . import own_restart
 from . import opponent_exit
 
 class Phase(Enum):
@@ -176,20 +176,6 @@ def _act_opp_kickoff(context: Context, players: list[Player]) -> None:
         p.action = "opp_kickoff:ready"
         p.walk_to(target, avoid_ball=True, avoid_robots=True)
 
-def _act_our_set_play(context: Context, players: list[Player], store) -> None:
-    """Dispatch our set play by type. TODO: add strategy; defaults to normal."""
-    set_play = get_set_play_type(context)
-    if set_play == SetPlay.THROW_IN:
-        _act_normal(context, players, store)
-        return
-    if set_play == SetPlay.CORNER_KICK:
-        _act_normal(context, players, store)
-        return
-    if set_play == SetPlay.GOAL_KICK:
-        _act_normal(context, players, store)
-        return
-    _act_normal(context, players, store)
-
 def _act_opp_set_play(context: Context, players: list[Player], store) -> None:
     opponent_exit.clear(context, players)
 
@@ -268,7 +254,7 @@ def run(context, players, store):
     store.prev_phase, store.cur_phase = store.cur_phase, current
     if current != Phase.NORMAL:
         _clear_normal_sticky(store)
-    handled = throw_in.handle(context, players, store)
+    handled = own_restart.handle(context, players, store)
     if handled:
         pass
     elif current == Phase.NORMAL:
@@ -278,7 +264,7 @@ def run(context, players, store):
     elif current == Phase.OPP_KICKOFF:
         _act_opp_kickoff(context, players)
     elif current == Phase.OUR_SET_PLAY:
-        _act_our_set_play(context, players, store)
+        _act_normal(context, players, store)
     elif current == Phase.OPP_SET_PLAY:
         _act_opp_set_play(context, players, store)
     elif current == Phase.READY:
