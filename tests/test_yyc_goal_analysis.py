@@ -1,0 +1,71 @@
+from contextlib import redirect_stdout
+import gzip
+from io import StringIO
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+from scripts.analyze_yyc_goals import CATEGORIES, LOSS_TYPES, Touch, classify, render, restart_loss
+
+
+class GoalOriginTest(unittest.TestCase):
+    def test_confirmed_restart_takes_precedence_up_to_ten_seconds(self):
+        touches = [Touch(12, 0, 2, (4, 0)), Touch(13, 1, 2, (3, 0))]
+        category, evidence = classify(1, 20, (10, 0, "throwIn"), touches, None)
+        self.assertEqual(category, CATEGORIES[0])
+        self.assertIn("de main", evidence)
+        self.assertEqual(classify(1, 20.1, (10, 0, "throwIn"), touches, None)[0], CATEGORIES[1])
+
+    def test_counter_requires_both_contacts_in_the_same_half_and_no_recovery(self):
+        other_half = Touch(12, 1, 2, (-3, 0))
+        turnover = Touch(13, 0, 2, (-2, 0))
+        self.assertEqual(classify(0, 20, None, [other_half, turnover], None)[0], CATEGORIES[1])
+        self.assertEqual(classify(0, 23, None, [other_half, turnover], None)[0], CATEGORIES[3])
+        midfield = Touch(13, 0, 2, (1, 0))
+        self.assertEqual(classify(0, 20, None, [other_half, midfield], None)[0], CATEGORIES[3])
+        recovery = Touch(18, 1, 2, (4, 0))
+        self.assertEqual(classify(0, 20, None, [other_half, turnover, recovery], None)[0], CATEGORIES[3])
+
+    def test_keeper_needs_late_touch_near_goal_or_measured_proximity(self):
+        self.assertEqual(classify(1, 5, None, [Touch(4, 0, 1, (-6, 0))], None)[0], CATEGORIES[2])
+        self.assertEqual(classify(1, 5, None, [Touch(4, 0, 1, None)], None)[0], CATEGORIES[3])
+        self.assertEqual(classify(0, 5, None, [], 0.65)[0], CATEGORIES[2])
+        self.assertEqual(classify(0, 5, None, [], 0.66)[0], CATEGORIES[3])
+        self.assertEqual(classify(1, 5, None, [], None)[0], CATEGORIES[3])
+
+    def test_restart_loss_uses_first_rival_touch_and_observed_travel(self):
+        before_release = Touch(9.0, 1, 1, (2, 0))
+        cut = Touch(11.5, 1, 2, (1, 0))
+        later = Touch(15, 1, 1, (3, 0))
+        self.assertEqual(restart_loss(10, (0, 0), [before_release, cut, later]), (LOSS_TYPES[0], cut))
+        self.assertEqual(restart_loss(10, (0, 0), [later]), (LOSS_TYPES[1], later))
+        self.assertEqual(restart_loss(10, None, [cut]), (LOSS_TYPES[2], cut))
+        self.assertEqual(restart_loss(10, (0, 0), [before_release]), (LOSS_TYPES[3], None))
+
+    def test_custom_cohort_reads_retry_and_counts_kickoff_after_conceding(self):
+        with TemporaryDirectory() as tmp:
+            output = Path(tmp)
+            cohort = output / "candidate-vs-yyc"
+            match = output / "candidate-vs-yyc-retry-01" / "match-02"
+            cohort.mkdir()
+            match.mkdir(parents=True)
+            (cohort / "consolidated-summary.json").write_text(json.dumps([
+                dict(match="match-02", batch=match.parent.name, side="away", goals_for=0, goals_against=1,
+                     outcome="loss"),
+            ]))
+            events = [
+                dict(type="match_started", simTime=None),
+                dict(type="goal", simTime=10, wallTime=100, actor={"side": "home"}, timing={"timeRemaining": 590}),
+                dict(type="state_changed", simTime=11, wallTime=101, game={"setPlay": "kickOff", "kickingSide": "away"}),
+                dict(type="ball_free", simTime=12, wallTime=102, outcome={"reason": "kicking_side_touch"}),
+            ]
+            (match / "events.jsonl").write_text("\n".join(map(json.dumps, events)))
+            with gzip.open(match / "opponent-telemetry.jsonl.gz", "wt"):
+                pass
+            generated = StringIO()
+            with redirect_stdout(generated):
+                render(cohort, 0, "PR #24")
+            self.assertIn("### En contra de PR #24", generated.getvalue())
+            self.assertIn("| Centro tras conceder | 1 | 0 |", generated.getvalue())
+            self.assertIn("| Otro saque de centro | 0 | 0 |", generated.getvalue())
