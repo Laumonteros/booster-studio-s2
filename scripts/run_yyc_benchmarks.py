@@ -7,12 +7,17 @@ import subprocess
 import sys
 
 
+MAX_RETRIES = 3
+
+
 def run_cohort(label, checkout, package, opponent, output, work, count=16):
     harness = checkout / "scripts/run_team_batch.py"
     pending = list(range(1, count + 1))
     finished = {}
     retry = 0
     while pending:
+        if retry > MAX_RETRIES:
+            raise RuntimeError(f"{label}: exhausted {MAX_RETRIES} retry batches; unfinished slots: {pending}")
         batch = f"{label}-retry-{retry:02}" if retry else label
         batch_output = output / batch
         if batch_output.exists() or batch_output.is_symlink():
