@@ -1,0 +1,11 @@
+id = "sparring_yyc_3961"
+version = "1.1.0"
+name = { en = "YYC-style Sparring" }
+logo = "/res/logo.png"
+description = "Local benchmark opponent inspired by yyc_3961"
+entry = "src/main.py:SoccerSimAgent"
+debuggable = true
+
+[requirements]
+min_api_level = 10700
+models = ["Booster T1", "Booster K1"]

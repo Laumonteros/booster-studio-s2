@@ -9,10 +9,12 @@ import csv
 import gzip
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import time
 import urllib.request
+import zipfile
 from pathlib import Path
 
 
@@ -56,6 +58,34 @@ def warning_offender(event):
     return offender or {'home': 'away', 'away': 'home'}.get(actor)
 
 
+def opponent_agent_id(package):
+    with zipfile.ZipFile(package) as archive:
+        ids = [
+            match[1] for name in archive.namelist()
+            if (match := re.fullmatch(r'agent/([a-z][a-z0-9_]*)/lib/\1/pyagent_x86_64', name))
+        ]
+    if len(ids) != 1 or ids[0] == 'laumonteros_team_v1':
+        raise ValueError('Opponent package must contain one x86_64 agent with an ID distinct from our team')
+    return ids[0]
+
+
+def install_agent(container, package, agent_id, archive_name):
+    archive = f'/tmp/{archive_name}.agent'
+    command('docker', 'cp', package, f'{container}:{archive}')
+    command('docker', 'exec', container, 'python3', '-c',
+            "import sys, zipfile; from pathlib import Path; archive, agent = sys.argv[1:]; "
+            "p = Path('/opt/booster/booster_agent_data/data/agents/extract') / agent; "
+            "zipfile.ZipFile(archive).extractall(p); "
+            "(p / 'agent' / agent / 'lib' / agent / 'pyagent_x86_64').chmod(0o755)",
+            archive, agent_id)
+
+
+def collect_telemetry(container, source, work, destination):
+    command('docker', 'cp', f'{container}:{source}', work)
+    with work.open('rb') as raw, gzip.open(destination, 'wb') as compressed:
+        shutil.copyfileobj(raw, compressed)
+
+
 def run_match(index, args):
     side = 'home' if index % 2 else 'away'
     name = f'match-{index:02}'
@@ -67,9 +97,10 @@ def run_match(index, args):
     destination.mkdir(parents=True, exist_ok=False)
     runner = capture = None
     row = None
+    opponent = getattr(args, 'opponent_id', None)
     try:
-        home = 'laumonteros_team_v1' if side == 'home' else 'booster_champion_3v3'
-        away = 'booster_champion_3v3' if side == 'home' else 'laumonteros_team_v1'
+        other = opponent or 'booster_champion_3v3'
+        home, away = ('laumonteros_team_v1', other) if side == 'home' else (other, 'laumonteros_team_v1')
         command('docker', 'run', '-d', '--name', container, '--privileged', '--cgroupns=private', '--shm-size=512m',
                 '-p', f'127.0.0.1:{port}:38383', '-v', f'{work}:/match/results',
                 '-e', 'MODEL_PATH=mjcf/football_match_pitch_6_K1.xml',
@@ -78,12 +109,14 @@ def run_match(index, args):
                 '-e', 'GAME_CONTROL_EXIT_ON_FINISH=false',
                 '-e', f'GAME_CONTROL_INITIAL_HOME_TEAM_NAME={home}',
                 '-e', f'GAME_CONTROL_INITIAL_AWAY_TEAM_NAME={away}',
+                *(['-e', 'YYC_TELEMETRY_FILE=/tmp/opponent-telemetry.jsonl'] if opponent else []),
                 *(['-e', 'ROAMER_TELEMETRY_FILE=/tmp/roamer-telemetry.jsonl'] if getattr(args, 'telemetry', False) else []), args.image)
-        command('docker', 'cp', args.package, f'{container}:/tmp/team.agent')
-        command('docker', 'exec', container, 'python3', '-c',
-                "import zipfile;from pathlib import Path; p=Path('/opt/booster/booster_agent_data/data/agents/extract/laumonteros_team_v1'); zipfile.ZipFile('/tmp/team.agent').extractall(p); (p/'agent/laumonteros_team_v1/lib/laumonteros_team_v1/pyagent_x86_64').chmod(0o755)")
-        # The original sample was extracted with Python too, so restore its bit.
-        command('docker', 'exec', container, 'chmod', '+x', '/opt/booster/booster_agent_data/data/agents/extract/booster_champion_3v3/agent/booster_champion_3v3/lib/booster_champion_3v3/pyagent_x86_64')
+        install_agent(container, args.package, 'laumonteros_team_v1', 'team')
+        if opponent:
+            install_agent(container, args.opponent_package, opponent, 'opponent')
+        else:
+            # The prepared image's sample was extracted with Python, so restore its bit.
+            command('docker', 'exec', container, 'chmod', '+x', '/opt/booster/booster_agent_data/data/agents/extract/booster_champion_3v3/agent/booster_champion_3v3/lib/booster_champion_3v3/pyagent_x86_64')
         deadline = time.monotonic() + 240
         while True:
             try:
@@ -176,6 +209,13 @@ def run_match(index, args):
         except subprocess.CalledProcessError:
             pass
         subprocess.run(['docker', 'stop', '-t', '10', container], capture_output=True)
+        if opponent:
+            try:
+                collect_telemetry(container, '/tmp/opponent-telemetry.jsonl',
+                                  work / 'opponent-telemetry.jsonl', destination / 'opponent-telemetry.jsonl.gz')
+            except (OSError, subprocess.CalledProcessError) as exc:
+                error = exc.stderr if isinstance(exc, subprocess.CalledProcessError) else str(exc)
+                (destination / 'opponent-telemetry-collection-error.txt').write_text(error)
         if getattr(args, 'telemetry', False):
             collected = subprocess.run(['docker', 'cp', f'{container}:/tmp/roamer-telemetry.jsonl', str(work / 'telemetry.jsonl')], capture_output=True, text=True)
             if collected.returncode:
@@ -195,9 +235,10 @@ def run_match(index, args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--package', type=Path, required=True)
+    parser.add_argument('--opponent-package', type=Path, help='Replace the official sample with a local .agent')
     parser.add_argument('--image', default='booster-studio-local:prepared')
-    parser.add_argument('--output', type=Path, default=Path('match-results/team-v1'))
-    parser.add_argument('--work', type=Path, default=Path.home() / 'booster-studio/team-v1-runs')
+    parser.add_argument('--output', type=Path)
+    parser.add_argument('--work', type=Path)
     parser.add_argument('--batch', required=True)
     parser.add_argument('--matches', type=int, default=4)
     parser.add_argument('--workers', type=int, choices=(1, 2), default=2)
@@ -208,9 +249,20 @@ def main():
     parser.add_argument('--telemetry', action='store_true')
     args = parser.parse_args()
     args.package = args.package.resolve(strict=True)
+    args.opponent_id = None
+    default_name = 'team-v1'
+    if args.opponent_package is not None:
+        try:
+            args.opponent_package = args.opponent_package.resolve(strict=True)
+            args.opponent_id = opponent_agent_id(args.opponent_package)
+        except (ValueError, OSError, zipfile.BadZipFile) as exc:
+            parser.error(str(exc))
+        default_name = 'sparring-yyc'
+    args.output = args.output or Path('match-results') / default_name
+    args.work = args.work or Path.home() / 'booster-studio' / f'{default_name}-runs'
     args.output, args.work = args.output.resolve(), args.work.resolve()
-    if args.matches < 2:
-        parser.error('At least two full matches are required')
+    if args.matches < (1 if args.opponent_id else 2):
+        parser.error('At least one full match is required' if args.opponent_id else 'At least two full matches are required')
     if (args.output / args.batch).exists() or (args.work / args.batch).exists():
         parser.error('Batch paths already exist; use a new batch identifier')
     args.output.mkdir(parents=True, exist_ok=True)
@@ -221,6 +273,10 @@ def main():
         'team_source_sha256': {str(p.relative_to(Path('team'))): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(Path('team').rglob('*.py'))},
         'sample_revision': '36f0d615af6fd5f7d5475570e27daa3b3ec97632',
     }
+    if args.opponent_id:
+        del provenance['sample_revision']
+        provenance['opponent_id'] = args.opponent_id
+        provenance['opponent_package_sha256'] = hashlib.sha256(args.opponent_package.read_bytes()).hexdigest()
     source_snapshot = {name: (Path('team') / name).read_text() for name in ['agent.toml', *provenance['team_source_sha256']]}
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as executor:
         rows = list(executor.map(lambda i: run_match(i, args), range(1, args.matches + 1)))
