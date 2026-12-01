@@ -1,15 +1,33 @@
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 import gzip
 from io import StringIO
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
+from scripts import analyze_yyc_goals
 from scripts.analyze_yyc_goals import CATEGORIES, LOSS_TYPES, Touch, classify, render, restart_loss
 
 
 class GoalOriginTest(unittest.TestCase):
+    def test_cli_uses_recording_clock_and_rejects_missing_or_nonfinite_offset(self):
+        batch = Path("candidate-vs-yyc")
+        argv = ["analyze_yyc_goals.py", str(batch)]
+        stderr = StringIO()
+        with patch.object(analyze_yyc_goals, "render") as run, redirect_stderr(stderr):
+            for flags in ([], ["--wall-offset", "nan"]):
+                with self.subTest(flags=flags), patch("sys.argv", argv + flags):
+                    with self.assertRaises(SystemExit) as raised:
+                        analyze_yyc_goals.main()
+                    self.assertEqual(raised.exception.code, 2)
+            run.assert_not_called()
+            with patch("sys.argv", argv + ["--wall-offset", "1700000000.25"]):
+                analyze_yyc_goals.main()
+            run.assert_called_once_with(batch.resolve(), 1700000000.25, "candidate")
+        self.assertIn("--wall-offset", stderr.getvalue())
+
     def test_confirmed_restart_takes_precedence_up_to_ten_seconds(self):
         touches = [Touch(12, 0, 2, (4, 0)), Touch(13, 1, 2, (3, 0))]
         category, evidence = classify(1, 20, (10, 0, "throwIn"), touches, None)

@@ -6,10 +6,9 @@ from collections import Counter
 from dataclasses import dataclass
 import gzip
 import json
-from math import dist, hypot
+from math import dist, hypot, isfinite
 from pathlib import Path
 from statistics import median
-import time
 
 
 THIRD = 7 / 3
@@ -360,13 +359,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("batch", type=Path, help="directorio de una tanda con consolidated-summary.json")
     parser.add_argument("--team", help="nombre del candidato (por defecto, inferido del directorio)")
-    parser.add_argument("--wall-offset", type=float, default=None,
-                        help="epoch − monotonic del host que grabó el partido (por defecto, este host)")
+    parser.add_argument("--wall-offset", type=float, required=True,
+                        help="epoch − monotonic del host durante la grabación, en segundos")
     args = parser.parse_args()
-    offset = args.wall_offset if args.wall_offset is not None else time.time() - time.monotonic()
+    if not isfinite(args.wall_offset):
+        parser.error("--wall-offset debe ser finito")
     try:
         batch = args.batch.resolve()
-        render(batch, offset, args.team or batch.name.removesuffix("-vs-yyc"))
+        render(batch, args.wall_offset, args.team or batch.name.removesuffix("-vs-yyc"))
     except (OSError, ValueError, KeyError) as exc:
         parser.error(str(exc))
 

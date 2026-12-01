@@ -247,13 +247,13 @@ El sparring dio el primer toque rival registrado en los siete casos: tres cortes
 
 ## Reproducir el análisis
 
-Desde la raíz del repositorio, en la máquina que grabó las tandas:
+Desde la raíz del repositorio, con los datos de las tandas. El desfase registrado para ambas es `1796090570.549869` s. Para una tanda nueva, guardar `python3 -c 'import time; print(time.time() - time.monotonic())'` en el host durante la grabación: tras un reinicio del host, el desfase actual ya no sirve para los datos anteriores.
 
 ```sh
 for cohort in main-vs-yyc pr24-vs-yyc; do
   batch="match-results/sparring-yyc/$cohort"
   nice -n 19 python3 scripts/report_yyc_results.py "$batch/consolidated-summary.json"
   nice -n 19 python3 scripts/compare_yyc_telemetry.py "$batch"
-  nice -n 19 python3 scripts/analyze_yyc_goals.py "$batch"
+  nice -n 19 python3 scripts/analyze_yyc_goals.py "$batch" --wall-offset 1796090570.549869
 done
 ```
