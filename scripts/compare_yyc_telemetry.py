@@ -133,12 +133,13 @@ def rows(file):
 
 
 def load_batch(batch):
-    summaries = json.loads((batch / "summary.json").read_text())
+    consolidated = batch / "consolidated-summary.json"
+    summaries = json.loads((consolidated if consolidated.exists() else batch / "summary.json").read_text())
     finished = [row for row in summaries if row["status"] == "finished"]
     if not finished:
         raise ValueError(f"{batch}: no completed matches")
     for row in finished:
-        path = batch / row["match"]
+        path = batch.parent / row.get("batch", batch.name) / row["match"]
         side = {"home": "away", "away": "home"}[row["side"]]
         with gzip.open(path / "opponent-telemetry.jsonl.gz", "rt") as telemetry, (path / "events.jsonl").open() as events:
             yield rows(telemetry), rows(events), side

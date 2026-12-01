@@ -59,6 +59,20 @@ def stagger(robot, ball, half_length, half_width):
                   half_length, half_width)
 
 
+def open_support(robot, ball, half_length, half_width):
+    if robot != 2:
+        return stagger(robot, ball, half_length, half_width)
+    x = min(1.0, ball[0] - 3.1)
+    y = 1.2 + clamp(ball[1] * 0.2, 0.55)
+    target = inside((x, y), half_length, half_width)
+    if dist(target, ball) < 2.6:
+        y = ball[1] + 2.6
+        if y > half_width - 0.12:
+            y = ball[1] - 2.6
+        target = inside((x, y), half_length, half_width)
+    return target
+
+
 def restart_slots(ball, receiver, half_length, half_width):
     bx, by = ball
     goal_angle = atan2(-by, half_length - bx)

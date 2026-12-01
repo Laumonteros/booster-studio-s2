@@ -241,6 +241,8 @@ def main():
     parser.add_argument('--work', type=Path)
     parser.add_argument('--batch', required=True)
     parser.add_argument('--matches', type=int, default=4)
+    parser.add_argument('--match-indices', nargs='+', type=int,
+                        help='Run only these 1-based slots out of --matches (preserves home/away)')
     parser.add_argument('--workers', type=int, choices=(1, 2), default=2)
     parser.add_argument('--base-port', type=int, default=38400)
     parser.add_argument('--container-prefix', default='bs-team')
@@ -263,13 +265,16 @@ def main():
     args.output, args.work = args.output.resolve(), args.work.resolve()
     if args.matches < (1 if args.opponent_id else 2):
         parser.error('At least one full match is required' if args.opponent_id else 'At least two full matches are required')
+    indices = args.match_indices or list(range(1, args.matches + 1))
+    if len(indices) != len(set(indices)) or any(i < 1 or i > args.matches for i in indices):
+        parser.error('--match-indices must be unique slots between 1 and --matches')
     if (args.output / args.batch).exists() or (args.work / args.batch).exists():
         parser.error('Batch paths already exist; use a new batch identifier')
     args.output.mkdir(parents=True, exist_ok=True)
     provenance = {
         'image': command('docker', 'image', 'inspect', args.image, '--format', '{{.Id}}'),
         'package_sha256': hashlib.sha256(args.package.read_bytes()).hexdigest(),
-        'workers': args.workers, 'matches': args.matches,
+        'workers': args.workers, 'matches': len(indices),
         'team_source_sha256': {str(p.relative_to(Path('team'))): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(Path('team').rglob('*.py'))},
         'sample_revision': '36f0d615af6fd5f7d5475570e27daa3b3ec97632',
     }
@@ -277,9 +282,11 @@ def main():
         del provenance['sample_revision']
         provenance['opponent_id'] = args.opponent_id
         provenance['opponent_package_sha256'] = hashlib.sha256(args.opponent_package.read_bytes()).hexdigest()
+    if args.match_indices:
+        provenance['match_indices'] = indices
     source_snapshot = {name: (Path('team') / name).read_text() for name in ['agent.toml', *provenance['team_source_sha256']]}
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as executor:
-        rows = list(executor.map(lambda i: run_match(i, args), range(1, args.matches + 1)))
+        rows = list(executor.map(lambda i: run_match(i, args), indices))
     batch = args.output / args.batch
     (batch / 'provenance.json').write_text(json.dumps(provenance, indent=2))
     (batch / 'source-snapshot.json').write_text(json.dumps(source_snapshot, indent=2))

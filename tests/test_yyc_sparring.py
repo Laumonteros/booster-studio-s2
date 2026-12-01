@@ -9,7 +9,8 @@ from sparring.yyc_3961.src.framework.types import (
     ADULT_FIELD_DIMENSIONS, BallState, Context, GameControlState, GameState, Pose2D, SetPlay,
 )
 from sparring.yyc_3961.src.tactics import (
-    RESTART_CLEARANCE, WALK_SPEED, keeper_target, pick_chaser, restart_slots, stagger, walk_velocity,
+    RESTART_CLEARANCE, WALK_SPEED, keeper_target, open_support, pick_chaser, restart_slots,
+    stagger, walk_velocity,
 )
 
 
@@ -119,3 +120,16 @@ class SparringTest(unittest.TestCase):
         self.assertGreater(second[0], first[0])
         self.assertGreater(second[1], first[1])
         self.assertGreater(math.dist(second, ball), 2)
+
+    def test_open_play_second_roamer_stays_left_and_does_not_follow_the_ball_high(self):
+        for ball, expected in [((6, 0), (1.0, 1.2)), ((4, -4), (0.9, 0.65))]:
+            with self.subTest(ball=ball):
+                target = open_support(2, ball, 7, 4.5)
+                self.assertAlmostEqual(target[0], expected[0])
+                self.assertAlmostEqual(target[1], expected[1])
+                self.assertGreater(math.dist(target, ball), 3)
+                self.assertEqual(open_support(1, ball, 7, 4.5), stagger(1, ball, 7, 4.5))
+
+    def test_open_play_second_roamer_keeps_lateral_space_when_depth_is_clamped(self):
+        for ball in ((-6.8, 1.2), (-6.8, 2.8)):
+            self.assertGreaterEqual(math.dist(open_support(2, ball, 7, 4.5), ball), 2.6)

@@ -10,7 +10,7 @@ from booster_agent_framework import AgentBase
 
 from .framework.agent import SoccerAgentMixin
 from .player import Player
-from .tactics import (KEEPER, KICK_POWER, KICK_RANGE, keeper_target, phase,
+from .tactics import (KEEPER, KICK_POWER, KICK_RANGE, keeper_target, open_support, phase,
                       pick_chaser, restart_direction, restart_slots, stagger, walk_velocity)
 
 
@@ -144,6 +144,6 @@ class SoccerSimAgent(SoccerAgentMixin, AgentBase):
                 elif robot == KEEPER:
                     move(robot, keeper_target(ball, length), "keeper")
                 else:
-                    move(robot, stagger(robot, ball, length, width), "support", ball)
+                    move(robot, open_support(robot, ball, length, width), "support", ball)
 
         store.telemetry.emit(context, current, ball, list(records.values()))
