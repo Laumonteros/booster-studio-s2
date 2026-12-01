@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from scripts import analyze_yyc_goals
-from scripts.analyze_yyc_goals import CATEGORIES, LOSS_TYPES, Touch, classify, render, restart_loss
+from scripts.analyze_yyc_goals import CATEGORIES, LOSS_TYPES, Match, Touch, classify, render, restart_loss
 
 
 class GoalOriginTest(unittest.TestCase):
@@ -60,6 +60,26 @@ class GoalOriginTest(unittest.TestCase):
         self.assertEqual(restart_loss(10, (0, 0), [later]), (LOSS_TYPES[1], later))
         self.assertEqual(restart_loss(10, None, [cut]), (LOSS_TYPES[2], cut))
         self.assertEqual(restart_loss(10, (0, 0), [before_release]), (LOSS_TYPES[3], None))
+
+    def test_open_play_pressure_excludes_restart_wait(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            events = [
+                dict(type="throw_in_setup", simTime=5, wallTime=105),
+                dict(type="goal", simTime=20, wallTime=120),
+            ]
+            (path / "events.jsonl").write_text("\n".join(map(json.dumps, events)))
+            frames = [(t, -4, "opponent_restart") for t in range(13, 18)]
+            frames += [(18, 0, "open"), (19, 0, "open"), (19.9, -7.2, "open")]
+            with gzip.open(path / "opponent-telemetry.jsonl.gz", "wt") as stream:
+                for t, x, phase in frames:
+                    stream.write(json.dumps(dict(time=t, ball=[x, 0], phase=phase,
+                                                 robots=[dict(id=3, pose=None, role="keeper")])) + "\n")
+            match = Match(path, "home", 100, "candidate")
+            category, evidence, crossing, _ = match.goal(1, 0, None, None, [], 5)
+            self.assertEqual(category, CATEGORIES[3])
+            self.assertTrue(crossing)
+            self.assertIn("sin presión sostenida: balón en tercio de ataque en 1/3 cuadros", evidence)
 
     def test_custom_cohort_reads_retry_and_counts_kickoff_after_conceding(self):
         with TemporaryDirectory() as tmp:

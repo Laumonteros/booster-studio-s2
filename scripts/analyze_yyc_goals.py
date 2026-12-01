@@ -185,12 +185,14 @@ class Match:
                         role = self.roles.get(before[0], {}).get(rival.player)
                         if role is not None:
                             evidence += ", " + {"press": "presionante", "barrier": "segunda barrera"}[role] + " antes del saque"
-        recent = self.between(max(dead_at, self.interpolate(at - 8, self.sim_times, self.walls)), wall)
-        if category == CATEGORIES[3] and recent:
-            deep = sum(attack * ball[0] > THIRD for _, ball, _, _ in recent)
-            pressure = "presión sostenida" if 2 * deep >= len(recent) else "sin presión sostenida"
-            evidence = (f"{pressure}: balón en tercio de ataque en {deep}/{len(recent)} cuadros "
-                        "(hasta 8 s de simulación)")
+        if category == CATEGORIES[3]:
+            start = max(dead_at, self.interpolate(at - 8, self.sim_times, self.walls))
+            recent = [ball for _, ball, phase, _ in self.between(start, wall) if phase == "open"]
+            if recent:
+                deep = sum(attack * ball[0] > THIRD for ball in recent)
+                pressure = "presión sostenida" if 2 * deep >= len(recent) else "sin presión sostenida"
+                evidence = (f"{pressure}: balón en tercio de ataque en {deep}/{len(recent)} cuadros "
+                            "(hasta 8 s de simulación)")
         if crossing is not None:
             evidence += f"; cruce y={crossing[1][1]:+.2f} m"
         else:

@@ -109,7 +109,7 @@ La categoría es exclusiva y se asigna en este orden. El reloj de la tabla es el
 1. **Reposición:** cruce a ≤10 s de una liberación por toque confirmada por el árbitro, sin otro balón muerto entre ambos. Se anota quién sacó. La cercanía temporal no prueba que la ejecución del saque causó el gol.
 2. **Contraataque:** los dos últimos cambios documentados de lado del balón muestran que el defensor tocó en su mitad ofensiva, el rival lo ganó allí y no hubo otro cambio antes del gol; ≤10 s desde el toque del defensor hasta el cruce.
 3. **Arquero: indicio:** el último toque registrado fue del arquero defensor en los 2 s previos al cruce, a x longitudinal ≥5 m en dirección del ataque. Para goles del candidato también se cuenta un paso a ≤0,65 m del arquero rival en planta, en los últimos 2 s y en esa misma zona. La cercanía o el toque **no prueban un error** y la cobertura no es simétrica.
-4. **Juego abierto:** resto. Se marca *presión sostenida* cuando el balón estuvo en el tercio de ataque del goleador en al menos la mitad de los cuadros disponibles de los últimos 8 s, sin atravesar un balón muerto. No todos los goles abiertos cumplen eso.
+4. **Juego abierto:** resto. Se marca *presión sostenida* cuando el balón estuvo en el tercio de ataque del goleador en al menos la mitad de los cuadros de juego abierto disponibles de los últimos 8 s, sin atravesar un balón muerto. No se cuentan cuadros de espera de una reposición ni de pausa.
 
 | Origen principal | A favor | En contra | En contra en derrotas |
 |---|---:|---:|---:|
@@ -160,7 +160,7 @@ En los **14 laterales con un toque rival localizado**, este ocurrió dentro de l
 | match-07 | 07:57 | Juego abierto | sin presión sostenida: balón en tercio de ataque en 42/428 cuadros (hasta 8 s de simulación); cruce y=-0.85 m |
 | match-08 | 07:54 | Juego abierto | sin presión sostenida: balón en tercio de ataque en 63/368 cuadros (hasta 8 s de simulación); cruce y=-1.11 m |
 | match-09 | 02:42 | Reposición | throwIn de main, liberado 6.8 s antes; toque rival posterior: #1 a 6.03 s del saque en (-1.92, +0.43) m, segunda barrera antes del saque; cruce y=+0.53 m |
-| match-09 | 04:20 | Juego abierto | sin presión sostenida: balón en tercio de ataque en 34/328 cuadros (hasta 8 s de simulación); cruce y=-0.58 m |
+| match-09 | 04:20 | Juego abierto | sin presión sostenida: balón en tercio de ataque en 34/272 cuadros (hasta 8 s de simulación); cruce y=-0.58 m |
 | match-09 | 05:59 | Reposición | throwIn de main, liberado 3.4 s antes; corte temprano: #2 a 0.68 s del saque en (-3.94, +2.82) m, presionante antes del saque; cruce y=+1.04 m |
 | match-10 | 07:30 | Reposición | throwIn de main, liberado 6.7 s antes; toque rival posterior: #2 a 5.73 s del saque en (-1.45, +0.61) m, segunda barrera antes del saque; cruce y=-0.16 m |
 | match-12 | 01:27 | Reposición | throwIn de main, liberado 7.7 s antes; toque rival posterior: #1 a 7.56 s del saque en (-5.90, -0.27) m, presionante antes del saque; cruce y=-0.44 m |
