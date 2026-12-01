@@ -24,7 +24,7 @@ from .framework.types import Context, Penalty, Pose2D
 from .framework import debugdraw
 
 from .field_params import *
-from .field_shooting import shot_target
+from .field_shooting import shot_target, clearance
 from .field_utils.geom import (
     angle_to,
     clamp,
@@ -666,11 +666,8 @@ class Player:
         )
         self.walk_to(home, face=face, avoid_ball=True, avoid_robots=True)
 
-    def support(self) -> None:
-        """Support on the ball-to-own-goal line at ``SUPPORT_DIST_M``.
-
-        This places the player on a blocking line between the ball and our goal.
-        """
+    def support(self, *, open_play: bool = False) -> None:
+        """Support goal-side of the ball, with a midfield outlet on deep attacks."""
         ctx = self.context
         ball = ctx.ball if ctx is not None else None
         if ctx is None or ball is None:
@@ -694,6 +691,12 @@ class Player:
         half_w = ctx.field.width / 2.0 - 0.3
         tx = clamp(tx, -half_l + 0.3, half_l)
         ty = clamp(ty, -half_w, half_w)
+        if open_play and ball.x >= SUPPORT_OUTLET_START_X_M:
+            tx = min(tx, SUPPORT_OUTLET_MAX_X_M)
+            offset = min(SUPPORT_OUTLET_OFFSET_M, half_w)
+            inside = -offset if ball.y >= 0 else offset
+            _, ty = max(((tx, inside), (tx, -inside)),
+                        key=lambda target: clearance(ball, target, ctx.opponents))
         self.move_to_position((tx, ty))
 
     def take_kickoff(self, kick_target: tuple[float, float] | None = None) -> None:
