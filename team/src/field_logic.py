@@ -118,7 +118,7 @@ def _select_closest_attacker(
         return preferred[0]
     return best
 
-def _act_normal(context: Context, players: list[Player], store) -> None:
+def _act_normal(context: Context, players: list[Player], store, *, open_play: bool = False) -> None:
     """Assign the nearest field player to attack and the other to support.
 
     ``players`` contains ready players with known poses. Assign and execute
@@ -139,7 +139,7 @@ def _act_normal(context: Context, players: list[Player], store) -> None:
     # All other players support.
     for p in rest:
         p.action = "support"
-        p.support()
+        p.support(open_play=open_play)
 
 def _act_our_kickoff(context: Context, players: list[Player], store) -> None:
     """Lock the nearest kickoff taker, assign a guard, and leave others in support."""
@@ -272,7 +272,7 @@ def run(context, players, store):
     if handled:
         pass
     elif current == Phase.NORMAL:
-        _act_normal(context, players, store)
+        _act_normal(context, players, store, open_play=True)
     elif current == Phase.OUR_KICKOFF:
         _act_our_kickoff(context, players, store)
     elif current == Phase.OPP_KICKOFF:
