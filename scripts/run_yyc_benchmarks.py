@@ -1,4 +1,4 @@
-"""Run main and PR #24 sequentially, retrying only unfinished match slots."""
+"""Run benchmark cohorts sequentially, retrying only unfinished match slots."""
 
 import argparse
 import json
@@ -10,8 +10,9 @@ import sys
 MAX_RETRIES = 3
 
 
-def run_cohort(label, checkout, package, opponent, output, work, count=16):
-    harness = checkout / "scripts/run_team_batch.py"
+def run_cohort(label, checkout, package, opponent, output, work, count=16, *, harness=None):
+    if harness is None:
+        harness = checkout / "scripts/run_team_batch.py"
     pending = list(range(1, count + 1))
     finished = {}
     retry = 0
@@ -24,9 +25,10 @@ def run_cohort(label, checkout, package, opponent, output, work, count=16):
             raise FileExistsError(f"{batch}: output path already exists: {batch_output}")
         print(f"{batch}: running slots {pending}", flush=True)
         command = [sys.executable, "-u", str(harness), "--package", str(package),
-                   "--opponent-package", str(opponent), "--matches", str(count),
-                   "--workers", "1", "--no-capture", "--batch", batch,
+                   "--matches", str(count), "--workers", "1", "--no-capture", "--batch", batch,
                    "--output", str(output), "--work", str(work)]
+        if opponent is not None:
+            command += ["--opponent-package", str(opponent)]
         if retry:
             command += ["--match-indices", *map(str, pending)]
         status = subprocess.run(command, cwd=checkout).returncode
@@ -55,18 +57,37 @@ def run_cohort(label, checkout, package, opponent, output, work, count=16):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("main-checkout", "pr24-checkout", "main-package", "pr24-package",
-                 "opponent-package", "output", "work"):
+    parser.add_argument("--cohort", action="append", nargs="+", metavar="VALUE",
+                        help="LABEL CHECKOUT PACKAGE [OPPONENT_PACKAGE]; repeat in execution order. "
+                             "Uses the harness alongside this driver and snapshots the given checkout.")
+    legacy = ("main-checkout", "pr24-checkout", "main-package", "pr24-package", "opponent-package")
+    for name in legacy:
+        parser.add_argument(f"--{name}", type=Path)
+    for name in ("output", "work"):
         parser.add_argument(f"--{name}", type=Path, required=True)
     args = parser.parse_args()
-    for name in ("main_checkout", "pr24_checkout", "main_package", "pr24_package",
-                 "opponent_package", "output", "work"):
-        setattr(args, name, getattr(args, name).resolve())
-    for label, checkout, package in (
-        ("main-vs-yyc", args.main_checkout, args.main_package),
-        ("pr24-vs-yyc", args.pr24_checkout, args.pr24_package),
-    ):
-        run_cohort(label, checkout, package, args.opponent_package, args.output, args.work)
+    output, work = args.output.resolve(), args.work.resolve()
+    if args.cohort is not None:
+        if any(getattr(args, name.replace("-", "_")) is not None for name in legacy):
+            parser.error("--cohort cannot be combined with the main/PR #24 options")
+        if any(len(cohort) not in (3, 4) for cohort in args.cohort):
+            parser.error("--cohort requires LABEL CHECKOUT PACKAGE [OPPONENT_PACKAGE]")
+        cohorts = [
+            (label, Path(checkout).resolve(), Path(package).resolve(),
+             Path(opponent[0]).resolve() if opponent else None)
+            for label, checkout, package, *opponent in args.cohort
+        ]
+        harness = Path(__file__).resolve().with_name("run_team_batch.py")
+    else:
+        if not all(getattr(args, name.replace("-", "_")) is not None for name in legacy):
+            parser.error("provide --cohort or all of " + ", ".join(f"--{name}" for name in legacy))
+        cohorts = [
+            ("main-vs-yyc", args.main_checkout.resolve(), args.main_package.resolve(), args.opponent_package.resolve()),
+            ("pr24-vs-yyc", args.pr24_checkout.resolve(), args.pr24_package.resolve(), args.opponent_package.resolve()),
+        ]
+        harness = None
+    for label, checkout, package, opponent in cohorts:
+        run_cohort(label, checkout, package, opponent, output, work, harness=harness)
 
 
 if __name__ == "__main__":
