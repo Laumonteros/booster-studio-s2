@@ -14,6 +14,9 @@ def run_cohort(label, checkout, package, opponent, output, work, count=16):
     retry = 0
     while pending:
         batch = f"{label}-retry-{retry:02}" if retry else label
+        batch_output = output / batch
+        if batch_output.exists() or batch_output.is_symlink():
+            raise FileExistsError(f"{batch}: output path already exists: {batch_output}")
         print(f"{batch}: running slots {pending}", flush=True)
         command = [sys.executable, "-u", str(harness), "--package", str(package),
                    "--opponent-package", str(opponent), "--matches", str(count),
@@ -22,7 +25,7 @@ def run_cohort(label, checkout, package, opponent, output, work, count=16):
         if retry:
             command += ["--match-indices", *map(str, pending)]
         status = subprocess.run(command, cwd=checkout).returncode
-        summary = output / batch / "summary.json"
+        summary = batch_output / "summary.json"
         if not summary.is_file():
             raise RuntimeError(f"{batch}: harness exited {status} without a summary; cannot reconcile results")
         rows = json.loads(summary.read_text())
