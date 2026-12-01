@@ -32,7 +32,7 @@ REPLAY = (
 
 
 def restart_touches(events, side):
-    """Return (set play, first-touch seconds or None) for each own attempt."""
+    """Return (set play, confirmed release-by-touch seconds or None) for each own attempt."""
     pending = None
     for event in events:
         kind = event["type"]
@@ -45,9 +45,8 @@ def restart_touches(events, side):
             continue
         if pending is not None:
             pending_play, start = pending
-            touch = kind == "ball_touch" and (event.get("actor") or {}).get("side") == side
             released = kind == "ball_free" and outcome.get("reason") == "kicking_side_touch"
-            if (active and play == pending_play and not game.get("stopped") and touch) or released:
+            if released:
                 yield pending_play, time - start
                 pending = None
             elif not active or play != pending_play or kind in {"set_play_expired", "set_play_retake"}:
@@ -170,7 +169,8 @@ def main():
     for label, key, c898, f3dd in REPLAY:
         print(f"| {label} | {display(observed[key])} | {c898} | {f3dd} |")
     print("\nPosition/proximity metrics use open play. f3dd1330 uses <2 m; local and c898d46c use ≤2 m.")
-    print("Kick sessions are contiguous command frames, not physical touches. Restart times use referee sim time.")
+    print("Kick sessions are contiguous command frames, not physical touches. "
+          "Local restart times use the referee's confirmed release by touch.")
 
 
 if __name__ == "__main__":

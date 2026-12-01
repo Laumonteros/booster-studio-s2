@@ -61,6 +61,21 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(result["throw_times"], (5, 5, 5))
         self.assertEqual((result["touched"], result["attempts"]), (1, 3))
 
+    def test_only_referee_confirmed_releases_count_after_a_taker_touch(self):
+        events = [
+            event("throw_in_start", 20, setPlay="throwIn"),
+            event("ball_touch", 24, actor="away"),
+            event("set_play_retake", 25),
+            event("throw_in_start", 26, setPlay="throwIn"),
+            event("ball_touch", 31, actor="away"),
+            event("ball_free", 31.25, None, "noSetPlay", reason="kicking_side_touch"),
+            event("throw_in_start", 40, setPlay="throwIn"),
+            event("ball_touch", 45, actor="away"),
+        ]
+        result = compare([([], events, "away")])
+        self.assertEqual((result["touched"], result["attempts"]), (1, 3))
+        self.assertEqual(result["throw_times"], (5.25, 5.25, 5.25))
+
     def test_empty_samples_are_not_reported_as_zero(self):
         result = compare([([frame([robot(1, None)])], [], "home")])
         self.assertEqual(result["frames"], 0)
