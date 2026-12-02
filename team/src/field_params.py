@@ -147,3 +147,7 @@ BALL_PRED_HORIZON_S = 0.65
 BALL_PRED_FRICTION = 1.2               # Exponential velocity decay (1/s)
 BALL_PRED_WALK_MPS = 0.8
 BALL_PRED_MARGIN_M = 0.3
+
+SUPPORT_OUTLET_START_X_M = 2.5          # Ball depth that enables the midfield outlet (m)
+SUPPORT_OUTLET_MAX_X_M = 1.0            # Furthest upfield midfield outlet position (m)
+SUPPORT_OUTLET_OFFSET_M = 1.2           # Inside lane offset from field center (m)

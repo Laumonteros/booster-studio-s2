@@ -39,8 +39,8 @@ class FakePlayer:
         else:
             self.calls.append(('attack', target, kwargs))
 
-    def support(self):
-        FieldPlayer.support(self)
+    def support(self, **kwargs):
+        FieldPlayer.support(self, **kwargs)
 
     def kick(self, direction, power):
         self.calls.append(('kick', direction, power))
@@ -71,6 +71,15 @@ class DispatchTest(unittest.TestCase):
         self.play()
         self.assertEqual([p.calls[-1][0] for p in self.players], ['walk', 'attack', 'support'])
         self.assertAlmostEqual(self.players[0].calls[-1][1][0], -6.6)
+
+    def test_deep_support_outlet_is_only_enabled_in_normal_play(self):
+        self.play(ball=(5, 3), kicking_team=1, set_play=SetPlay.CORNER_KICK)
+        restart_target = self.players[2].calls[-1][1]
+        self.assertGreater(restart_target[0], 3)
+        self.assertGreater(restart_target[1], 0)
+        self.play(ball=(5, 3))
+        self.assertEqual(self.players[1].calls[-1], ('attack', None, {}))
+        self.assertEqual(self.players[2].calls[-1], ('support', (1., -1.2)))
 
     def test_set_and_stop_never_attempt_recovery(self):
         for player in self.players:
