@@ -7,7 +7,7 @@ from unittest.mock import patch
 from team.src.field_player import Player as FieldPlayer
 from team.src.player import Player as KeeperPlayer
 from team.src.roster import PlayerRoster
-from team.src.framework.types import ADULT_FIELD_DIMENSIONS as FIELD, Context, BallState
+from team.src.framework.types import ADULT_FIELD_DIMENSIONS as FIELD, Context, BallState, Pose2D
 from team.src import field_params, param
 
 
@@ -16,7 +16,7 @@ class FieldV6Test(unittest.TestCase):
         root=Path(__file__).parents[1]
         source=root/'sim-3v3-simple-framework/src'
         expected=(source/'player.py').read_text().replace('from .param import','from .field_params import').replace('from .utils.','from .field_utils.')
-        expected=expected.replace('from .field_params import *','from .field_params import *\nfrom .field_shooting import shot_target')
+        expected=expected.replace('from .field_params import *','from .field_params import *\nfrom .field_shooting import shot_target, clearance')
         expected=expected.replace('\n        kick_target = opponent_goal(ctx)\n','\n        kick_target = shot_target(self) or opponent_goal(ctx)\n')
         expected=expected.replace("Aim from the current ball position toward the opponent's goal center.", 'Aim from the current ball position toward the selected goal-mouth point.')
         actual = (root/'team/src/field_player.py').read_text()
@@ -55,6 +55,48 @@ class FieldV6Test(unittest.TestCase):
         p=FieldPlayer(3,NS(team_id=1),None)
         with patch.object(p,'stop') as stop:
             p.support()
+        stop.assert_called_once()
+
+    def test_deep_open_play_support_chooses_the_clear_inside_lane(self):
+        p = FieldPlayer(3, NS(team_id=1), None)
+        for flank in (-1, 1):
+            ball = BallState(5, 3 * flank)
+            for blocked in (False, True):
+                with self.subTest(flank=flank, blocked=blocked):
+                    opponents = {1: NS(pose=Pose2D(3, .9 * flank, 0))} if blocked else {}
+                    p.context = Context(0, .03, 1, FIELD, ball=ball, opponents=opponents)
+                    with patch.object(p, 'move_to_position') as move:
+                        p.support(open_play=True)
+                    side = flank if blocked else -flank
+                    move.assert_called_once_with((field_params.SUPPORT_OUTLET_MAX_X_M,
+                                                  side * field_params.SUPPORT_OUTLET_OFFSET_M))
+
+    def test_open_play_support_accounts_for_an_opponent_just_beyond_the_outlet(self):
+        p = FieldPlayer(3, NS(team_id=1), None)
+        x = field_params.SUPPORT_OUTLET_MAX_X_M
+        offset = field_params.SUPPORT_OUTLET_OFFSET_M
+        for gap, expected_y in ((.1, offset), (.8, -offset)):
+            with self.subTest(gap=gap):
+                opponents = {1: NS(pose=Pose2D(x - gap, -offset, 0)), 2: NS(pose=None)}
+                p.context = Context(0, .03, 1, FIELD, ball=BallState(5, 3), opponents=opponents)
+                with patch.object(p, 'move_to_position') as move:
+                    p.support(open_play=True)
+                move.assert_called_once_with((x, expected_y))
+
+    def test_open_play_support_keeps_default_target_outside_deep_attack(self):
+        p = FieldPlayer(3, NS(team_id=1), None)
+        for x in (-3, 0, 2):
+            with self.subTest(x=x):
+                p.context = Context(0, .03, 1, FIELD, ball=BallState(x, 2))
+                with patch.object(p, 'move_to_position') as move:
+                    p.support()
+                    p.support(open_play=True)
+                self.assertEqual(*move.call_args_list)
+
+    def test_open_play_support_stops_without_ball(self):
+        p = FieldPlayer(3, NS(team_id=1), None)
+        with patch.object(p, 'stop') as stop:
+            p.support(open_play=True)
         stop.assert_called_once()
 
 
