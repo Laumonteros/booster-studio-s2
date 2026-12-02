@@ -1,4 +1,4 @@
-"""Capped wide receiving handoffs for our throw-ins and goal kicks."""
+"""Capped wide receiving handoffs for our throw-ins."""
 import math
 
 from .field_utils import clamp_inside_field
@@ -6,7 +6,7 @@ from .framework.types import GameState, KICKING_TEAM_NONE, SetPlay
 from .own_restart_params import *
 
 
-RESTART_TYPES = (SetPlay.THROW_IN, SetPlay.GOAL_KICK)
+RESTART_TYPES = (SetPlay.THROW_IN,)
 
 
 def position(player):

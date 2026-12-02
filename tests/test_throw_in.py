@@ -42,7 +42,7 @@ class ThrowInTest(unittest.TestCase):
             for team in (1, 2):
                 self.store.own_restart = None
                 self.context = replace(self.context, game=replace(self.context.game, set_play=set_play, kicking_team=team))
-                self.assertEqual(self.step(), set_play in (SetPlay.THROW_IN, SetPlay.GOAL_KICK) and team == 1)
+                self.assertEqual(self.step(), set_play == SetPlay.THROW_IN and team == 1)
 
     def test_kickoff_keeps_sample_kick_and_no_handoff(self):
         self.context = replace(self.context, ball=BallState(), game=replace(
@@ -103,24 +103,16 @@ class ThrowInTest(unittest.TestCase):
         self.assertEqual(self.players[1].calls[-1], ('support', self.store.own_restart['target']))
         self.assertEqual(self.players[0].action, 'restart:wait_partner')
 
-    def test_goal_kick_stages_at_nearer_wide_outlet_and_passes_before_cap(self):
+    def test_goal_kick_uses_normal_attack_and_support_instead_of_handoff(self):
         self.context = replace(self.context, ball=BallState(-6, -2),
                                game=replace(self.context.game, set_play=SetPlay.GOAL_KICK, secondary_time=45))
         taker, receiver = self.players
         taker.pose, receiver.pose = Pose2D(-6.5, -1.8, 0), Pose2D(-3.9, -1.2, 0)
-        self.step()
-        target = self.store.own_restart['target']
-        self.assertLess(math.dist((receiver.pose.x, receiver.pose.y), target),
-                        math.dist((receiver.pose.x, receiver.pose.y), (-3.5, -3.85)))
-        self.assertLess(target[1], -2)
-        self.assertGreater(target[0], -6)
-        stage = taker.calls[-1][1]
-        taker.pose, receiver.pose = Pose2D(*stage, 0), Pose2D(*target, 0)
-        self.context = replace(self.context, game=replace(self.context.game, secondary_time=42))
-        self.step()
-        self.assertEqual(taker.action, 'restart:short_pass')
-        self.assertEqual(taker.calls[-1][-1], 1.5)
-        self.assertEqual(self.store.own_restart['target'], target)
+        self.bind()
+        run(self.context, self.players, self.store)
+        self.assertIsNone(self.store.own_restart)
+        self.assertEqual(taker.calls, [('attack', None, {})])
+        self.assertEqual(receiver.calls[-1][0], 'support')
 
     def test_backward_throw_in_outlet_does_not_aim_between_own_posts(self):
         for side in (-1, 1):
@@ -142,18 +134,12 @@ class ThrowInTest(unittest.TestCase):
         self.assertNotEqual(self.players[0].calls[-1][0], 'attack')
 
     def test_other_restarts_cancel_old_latch(self):
-        for set_play in (SetPlay.NONE, SetPlay.INDIRECT_FREE_KICK):
+        for set_play in (SetPlay.NONE, SetPlay.INDIRECT_FREE_KICK, SetPlay.GOAL_KICK):
             self.context = replace(self.context, game=replace(self.context.game, set_play=SetPlay.THROW_IN))
             self.step()
             self.context = replace(self.context, game=replace(self.context.game, set_play=set_play))
             self.assertFalse(self.step())
             self.assertIsNone(self.store.own_restart)
-        self.context = replace(self.context, game=replace(self.context.game, set_play=SetPlay.THROW_IN))
-        self.step()
-        previous = self.store.own_restart
-        self.context = replace(self.context, game=replace(self.context.game, set_play=SetPlay.GOAL_KICK))
-        self.assertTrue(self.step())
-        self.assertIsNot(self.store.own_restart, previous)
 
     def test_pauses_missing_game_ball_and_empty_roster(self):
         self.step()
@@ -167,28 +153,24 @@ class ThrowInTest(unittest.TestCase):
         self.players = []
         self.assertFalse(self.step())
 
-    def test_waits_for_partner_until_eight_referee_seconds_for_both_restarts(self):
-        for kind, ball, pos in ((SetPlay.THROW_IN, (-6.4, 4.45), (-6.8, 4.35, 0)),
-                                (SetPlay.GOAL_KICK, (-6, -2), (-6.8, -1.28, 0))):
-            with self.subTest(kind=kind):
-                self.store.own_restart = None
-                self.players[0].pose = Pose2D(*pos)
-                self.players[1].pose = Pose2D(3, 0, 0)
-                game = replace(self.context.game, set_play=kind, secondary_time=45)
-                self.context = replace(self.context, now=0, ball=BallState(*ball), game=game)
-                self.step()
-                self.assertEqual(self.players[0].action, 'restart:wait_partner')
-                self.assertEqual(self.players[1].calls[-1][0], 'support')
-                self.context = replace(self.context, now=12, game=replace(game, secondary_time=38))
-                self.step()
-                self.assertEqual(self.players[0].calls[-1][0], 'walk')
-                self.context = replace(self.context, now=13, game=replace(game, secondary_time=37))
-                self.step()
-                action, direction, power = self.players[0].calls[-1]
-                self.assertEqual((action, power), ('kick', 5.0))
-                self.assertGreater(math.cos(direction), 0)
-                self.assertLess(math.sin(direction), 0)
-                self.assertLess(45 - self.context.game.secondary_time, 45)
+    def test_waits_for_partner_until_eight_referee_seconds(self):
+        self.players[0].pose = Pose2D(-6.8, 4.35, 0)
+        self.players[1].pose = Pose2D(3, 0, 0)
+        game = replace(self.context.game, secondary_time=45)
+        self.context = replace(self.context, ball=BallState(-6.4, 4.45), game=game)
+        self.step()
+        self.assertEqual(self.players[0].action, 'restart:wait_partner')
+        self.assertEqual(self.players[1].calls[-1][0], 'support')
+        self.context = replace(self.context, now=12, game=replace(game, secondary_time=38))
+        self.step()
+        self.assertEqual(self.players[0].calls[-1][0], 'walk')
+        self.context = replace(self.context, now=13, game=replace(game, secondary_time=37))
+        self.step()
+        action, direction, power = self.players[0].calls[-1]
+        self.assertEqual((action, power), ('kick', 5.0))
+        self.assertGreater(math.cos(direction), 0)
+        self.assertLess(math.sin(direction), 0)
+        self.assertLess(45 - self.context.game.secondary_time, 45)
 
     def test_watchdog_reseats_at_corner_and_keeps_retrying_without_partner(self):
         self.context = replace(self.context, ball=BallState(6.4, 4.45))
