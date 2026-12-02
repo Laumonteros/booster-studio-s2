@@ -695,8 +695,17 @@ class Player:
             tx = min(tx, SUPPORT_OUTLET_MAX_X_M)
             offset = min(SUPPORT_OUTLET_OFFSET_M, half_w)
             inside = -offset if ball.y >= 0 else offset
-            _, ty = max(((tx, inside), (tx, -inside)),
-                        key=lambda target: clearance(ball, target, ctx.opponents))
+
+            def outlet_clearance(target):
+                path_gap = clearance(ball, target, ctx.opponents)
+                receiving_gap = min(
+                    (dist(*target, state.pose.x, state.pose.y)
+                     for state in ctx.opponents.values() if state.pose is not None),
+                    default=math.inf,
+                )
+                return min(path_gap, receiving_gap) if receiving_gap <= OPPONENT_RADIUS else path_gap
+
+            _, ty = max(((tx, inside), (tx, -inside)), key=outlet_clearance)
         self.move_to_position((tx, ty))
 
     def take_kickoff(self, kick_target: tuple[float, float] | None = None) -> None:

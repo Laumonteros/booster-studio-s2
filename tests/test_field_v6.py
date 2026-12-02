@@ -71,6 +71,18 @@ class FieldV6Test(unittest.TestCase):
                     move.assert_called_once_with((field_params.SUPPORT_OUTLET_MAX_X_M,
                                                   side * field_params.SUPPORT_OUTLET_OFFSET_M))
 
+    def test_open_play_support_accounts_for_an_opponent_just_beyond_the_outlet(self):
+        p = FieldPlayer(3, NS(team_id=1), None)
+        x = field_params.SUPPORT_OUTLET_MAX_X_M
+        offset = field_params.SUPPORT_OUTLET_OFFSET_M
+        for gap, expected_y in ((.1, offset), (.8, -offset)):
+            with self.subTest(gap=gap):
+                opponents = {1: NS(pose=Pose2D(x - gap, -offset, 0)), 2: NS(pose=None)}
+                p.context = Context(0, .03, 1, FIELD, ball=BallState(5, 3), opponents=opponents)
+                with patch.object(p, 'move_to_position') as move:
+                    p.support(open_play=True)
+                move.assert_called_once_with((x, expected_y))
+
     def test_open_play_support_keeps_default_target_outside_deep_attack(self):
         p = FieldPlayer(3, NS(team_id=1), None)
         for x in (-3, 0, 2):
