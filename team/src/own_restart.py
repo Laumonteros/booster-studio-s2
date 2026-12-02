@@ -13,21 +13,24 @@ def position(player):
     return player.pose.x, player.pose.y
 
 
-def wide_target(context, origin, length, margin):
-    x, y = origin
-    end = context.field.length / 2 - margin
-    dx = length if end - x >= length else -length
-    return max(-end, min(end, x + dx)), math.copysign(context.field.width / 2 - WIDE_INSET, y)
+def clear_target(context, ball):
+    x, y = ball
+    end = context.field.length / 2 - FIELD_MARGIN
+    return min(x + CLEAR_LENGTH, max(x, end)), math.copysign(max(0., abs(y) - CLEAR_INWARD_M), y)
+
+
+def inward_pass(ball, target):
+    inward = math.copysign(1., ball[1]) * (ball[1] - target[1])
+    return inward > 0 and inward >= PASS_MIN_INWARD_COMPONENT * math.dist(ball, target)
 
 
 def pass_target(context, origin, receiver=None):
     x, y = origin
     field = context.field
     end = field.length / 2 - FIELD_MARGIN - PATROL_HALF_SPAN
-    insets = GOAL_KICK_LANE_INSETS if context.game.set_play == SetPlay.GOAL_KICK else THROW_IN_LANE_INSETS
-    nearest_to = position(receiver) if receiver is not None else wide_target(context, origin, CLEAR_LENGTH, FIELD_MARGIN)
+    nearest_to = position(receiver) if receiver is not None else clear_target(context, origin)
     candidates = []
-    for inset in insets:
+    for inset in THROW_IN_LANE_INSETS:
         lane_y = math.copysign(field.width / 2 - inset, y)
         for length in PASS_LENGTHS:
             for sign in (1, -1):
@@ -38,7 +41,8 @@ def pass_target(context, origin, receiver=None):
                     goal_y = y + (-field.length / 2 - x) * (lane_y - y) / dx
                     if abs(goal_y) <= field.goal_width / 2 + OWN_GOAL_MARGIN:
                         continue
-                if PASS_MIN_DISTANCE <= math.dist(origin, target) <= PASS_MAX_DISTANCE:
+                if (PASS_MIN_DISTANCE <= math.dist(origin, target) <= PASS_MAX_DISTANCE
+                        and inward_pass(origin, target)):
                     candidates.append(target)
     return min(candidates, key=lambda target: math.dist(nearest_to, target), default=None)
 
@@ -89,19 +93,25 @@ def elapsed(context, pending):
 
 
 def take_restart(context, taker, receiver, pending, ball):
-    if receiver is not None and pending['target'] is not None:
+    outlet = pending['target']
+    safe_lane = outlet is not None and inward_pass(ball, outlet)
+    if receiver is not None and safe_lane:
         move_receiver(context, receiver, pending)
     elif receiver is not None:
+        receiver.action = 'support'
         receiver.support()
-    ready = (receiver is not None and pending['target'] is not None
-             and math.dist(position(receiver), pending['target']) <= RECEIVER_READY)
+    ready = receiver is not None and safe_lane and math.dist(position(receiver), outlet) <= RECEIVER_READY
     capped = elapsed(context, pending) >= WAIT_LIMIT
-    if pending['mode'] == 'pass' and receiver is None:
-        pending['mode'] = 'clear'
-    mode = pending['mode'] or ('pass' if ready else 'clear' if capped else None)
+    taker_pos = position(taker)
+    infield = taker_pos == clamp_inside_field(context, *taker_pos, margin=STAGE_MARGIN)
+    force_clear = (receiver is not None and not safe_lane
+                   or capped and not infield
+                   or pending['mode'] == 'pass' and receiver is None)
+    if force_clear and pending['mode'] == 'pass':
+        pending.update(mode='clear', kick_since=None)
+    mode = 'clear' if force_clear else pending['mode'] or ('pass' if ready else 'clear' if capped else None)
 
-    target = (wide_target(context, pending['origin'], CLEAR_LENGTH, FIELD_MARGIN)
-              if mode == 'clear' or pending['target'] is None else pending['target'])
+    target = clear_target(context, ball) if mode == 'clear' or not safe_lane else outlet
     direction = math.atan2(target[1] - ball[1], target[0] - ball[0])
     since = pending['kick_since']
     reset = since is not None and context.now - since >= KICK_ATTEMPT_LIMIT
@@ -109,9 +119,9 @@ def take_restart(context, taker, receiver, pending, ball):
         pending['kick_since'], pending['reseat_since'] = None, context.now
     reseat = pending['reseat_since']
     stage = approach_target(context, ball, direction, reseat is not None)
-    staged = math.dist(position(taker), stage) <= STAGE_TOLERANCE
+    staged = math.dist(taker_pos, stage) <= STAGE_TOLERANCE
     retry_ready = reseat is not None and context.now - reseat >= RESEAT_LIMIT
-    if not reset and mode is not None and (
+    if not reset and mode is not None and (mode != 'pass' or infield) and (
         pending['kick_since'] is not None or staged or retry_ready or (capped and reseat is None)
     ):
         if pending['kick_since'] is None:

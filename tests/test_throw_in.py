@@ -61,6 +61,42 @@ class ThrowInTest(unittest.TestCase):
         self.assertEqual(self.store.own_restart['receiver'], 3)
         self.assertEqual(self.players[1].calls[-1][0], 'velocity')
 
+    def test_shallow_throw_in_lane_uses_infield_clear(self):
+        for side in (-1, 1):
+            with self.subTest(side=side):
+                self.store.own_restart = None
+                self.context = replace(self.context, ball=BallState(0, side * 4.0))
+                taker, receiver = self.players
+                taker.pose, receiver.pose = Pose2D(-.73, side * 4.2, 0), Pose2D(2.5, side * 3.85, 0)
+                self.step()
+                self.assertIsNone(self.store.own_restart['target'])
+                action, direction, power = taker.calls[-1]
+                self.assertEqual((action, power), ('kick', 5.0))
+                self.assertLess(side * math.sin(direction), -.22)
+
+    def test_short_pass_waits_for_an_infield_approach_then_clears_at_cap(self):
+        taker = self.players[0]
+        taker.pose = Pose2D(-.73, 4.48, 0)
+        self.step()
+        self.assertEqual(taker.calls[-1][0], 'walk')
+        self.assertLessEqual(taker.calls[-1][1][1], FIELD.width / 2 - .15)
+        self.context = replace(self.context, now=WAIT_LIMIT)
+        self.step()
+        action, direction, power = taker.calls[-1]
+        self.assertEqual((action, power), ('kick', 5.0))
+        self.assertLess(math.sin(direction), -.22)
+
+    def test_pass_lane_is_rechecked_against_live_ball(self):
+        self.step()
+        taker = self.players[0]
+        self.assertEqual(taker.calls[-1][-1], 1.5)
+        self.context = replace(self.context, ball=BallState(0, 4.2))
+        self.step()
+        self.assertEqual(self.store.own_restart['mode'], 'clear')
+        action, direction, power = taker.calls[-1]
+        self.assertEqual((action, power), ('kick', 5.0))
+        self.assertLess(math.sin(direction), -.22)
+
     def test_receiver_keeps_moving_after_ball_free_but_taker_does_not_kick(self):
         self.step()
         self.context = replace(self.context, now=100, game=GameControlState(state=GameState.PLAYING))
@@ -88,9 +124,9 @@ class ThrowInTest(unittest.TestCase):
             self.assertGreater(max(positions[i:i+300]) - min(positions[i:i+300]), .8)
 
     def test_patrol_endpoints_and_field_boundaries(self):
-        for x in (-6.9, 6.9):
-            t = throw_in.pass_target(self.context, (x, 4.45))
-            self.assertLessEqual(abs(t[0]) + .55, 6.65 + 1e-8)
+        t = throw_in.pass_target(self.context, (-6.9, 4.45))
+        self.assertLessEqual(abs(t[0]) + .55, 6.65 + 1e-8)
+        self.assertIsNone(throw_in.pass_target(self.context, (6.9, 4.45)))
         self.step()
         pending = self.store.own_restart
         self.players[1].pose = Pose2D(pending['target'][0] + .55, pending['target'][1], 0)
@@ -116,8 +152,8 @@ class ThrowInTest(unittest.TestCase):
 
     def test_backward_throw_in_outlet_does_not_aim_between_own_posts(self):
         for side in (-1, 1):
-            origin = (6.65, side * 4.45)
-            receiver = Receiver(3, (3.9, side * 3.85, 0))
+            origin = (4.5, side * 4.45)
+            receiver = Receiver(3, (2.0, side * 3.85, 0))
             x, y = throw_in.pass_target(self.context, origin, receiver)
             self.assertLess(x, origin[0])
             goal_y = origin[1] + (-FIELD.length / 2 - origin[0]) * (y - origin[1]) / (x - origin[0])
@@ -152,6 +188,13 @@ class ThrowInTest(unittest.TestCase):
         self.assertFalse(self.step())
         self.players = []
         self.assertFalse(self.step())
+
+    def test_paused_throw_in_stops_instead_of_approaching(self):
+        self.context = replace(self.context, game=replace(self.context.game, stopped=True))
+        self.bind()
+        run(self.context, self.players, self.store)
+        self.assertIsNone(self.store.own_restart)
+        self.assertTrue(all(p.calls == [('stop',)] for p in self.players))
 
     def test_waits_for_partner_until_eight_referee_seconds(self):
         self.players[0].pose = Pose2D(-6.8, 4.35, 0)
