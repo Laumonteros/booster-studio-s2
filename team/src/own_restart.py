@@ -15,8 +15,17 @@ def position(player):
 
 def clear_target(context, ball):
     x, y = ball
-    end = context.field.length / 2 - FIELD_MARGIN
-    return min(x + CLEAR_LENGTH, max(x, end)), math.copysign(max(0., abs(y) - CLEAR_INWARD_M), y)
+    end = context.field.length / 2 - CLEAR_END_MARGIN
+    target = min(x + CLEAR_LENGTH, end), math.copysign(max(0., abs(y) - CLEAR_INWARD_M), y)
+    return (x, target[1]) if aims_at_own_goal(context, ball, target) else target
+
+
+def aims_at_own_goal(context, ball, target):
+    dx = target[0] - ball[0]
+    if dx >= 0:
+        return False
+    goal_y = ball[1] + (-context.field.length / 2 - ball[0]) * (target[1] - ball[1]) / dx
+    return abs(goal_y) <= context.field.goal_width / 2 + OWN_GOAL_MARGIN
 
 
 def inward_pass(ball, target):
@@ -36,11 +45,8 @@ def pass_target(context, origin, receiver=None):
             for sign in (1, -1):
                 lane_x = max(-end, min(end, x + sign * length))
                 target = lane_x, lane_y
-                dx = lane_x - x
-                if dx < 0:
-                    goal_y = y + (-field.length / 2 - x) * (lane_y - y) / dx
-                    if abs(goal_y) <= field.goal_width / 2 + OWN_GOAL_MARGIN:
-                        continue
+                if aims_at_own_goal(context, origin, target):
+                    continue
                 if (PASS_MIN_DISTANCE <= math.dist(origin, target) <= PASS_MAX_DISTANCE
                         and inward_pass(origin, target)):
                     candidates.append(target)

@@ -67,12 +67,30 @@ class ThrowInTest(unittest.TestCase):
                 self.store.own_restart = None
                 self.context = replace(self.context, ball=BallState(0, side * 4.0))
                 taker, receiver = self.players
-                taker.pose, receiver.pose = Pose2D(-.73, side * 4.2, 0), Pose2D(2.5, side * 3.85, 0)
+                taker.pose, receiver.pose = Pose2D(-.42, side * 4.35, 0), Pose2D(2.5, side * 3.85, 0)
                 self.step()
                 self.assertIsNone(self.store.own_restart['target'])
                 action, direction, power = taker.calls[-1]
                 self.assertEqual((action, power), ('kick', 5.0))
-                self.assertLess(side * math.sin(direction), -.22)
+                self.assertAlmostEqual(direction, math.atan2(-side * 3, 2))
+
+    def test_clear_near_attacking_end_line_aims_back_into_field(self):
+        for side in (-1, 1):
+            with self.subTest(side=side):
+                self.store.own_restart = None
+                ball = (6.95, side * 4.45)
+                self.context = replace(self.context, ball=BallState(*ball), now=0)
+                taker, receiver = self.players
+                taker.pose, receiver.pose = Pose2D(6.85, side * 4.35, 0), Pose2D(0, 0, 0)
+                self.step()
+                action, direction, power = taker.calls[-1]
+                self.assertEqual((action, power), ('kick', 5.0))
+                self.assertAlmostEqual(direction, math.atan2(-side * 3, -1.45))
+                self.assertFalse(throw_in.aims_at_own_goal(self.context, ball, (5.5, side * 1.45)))
+
+    def test_clear_does_not_aim_at_own_goal_if_ball_is_near_centerline(self):
+        ball = (6.9, .1)
+        self.assertEqual(throw_in.clear_target(self.context, ball), (6.9, 0.))
 
     def test_short_pass_waits_for_an_infield_approach_then_clears_at_cap(self):
         taker = self.players[0]
@@ -91,6 +109,7 @@ class ThrowInTest(unittest.TestCase):
         taker = self.players[0]
         self.assertEqual(taker.calls[-1][-1], 1.5)
         self.context = replace(self.context, ball=BallState(0, 4.2))
+        taker.pose = Pose2D(-.42, 4.35, 0)
         self.step()
         self.assertEqual(self.store.own_restart['mode'], 'clear')
         action, direction, power = taker.calls[-1]
